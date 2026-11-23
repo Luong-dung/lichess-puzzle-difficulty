@@ -45,6 +45,7 @@ class MemberTwoTests(unittest.TestCase):
             self.assertEqual(len(summary["validation"]), 9)
             run(kmeans_analysis, *common, "--k-max", "3", "--output", str(root/"km"))
             self.assertTrue(list((root/"km").glob("kmeans_k*_summary.json")))
+            self.assertTrue((root/"km"/"kmeans_labels.csv").exists())
 
 
 if __name__ == "__main__":

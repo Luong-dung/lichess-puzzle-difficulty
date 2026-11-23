@@ -74,6 +74,12 @@ def main():
                            ignore_index=True)
     km = KMeans(n_clusters=k, n_init=10, random_state=args.seed).fit(Z_train)
     label_train, label_valid = km.labels_, km.predict(Z_valid)
+    # Nhãn cho toàn bộ mẫu để clustering_gmm (thành viên 3) so sánh GMM với K-Means.
+    labels = pd.DataFrame({"PuzzleId": frame["PuzzleId"].to_numpy(), "split": "train", "kmeans_cluster": -1})
+    labels.loc[train, "kmeans_cluster"] = label_train
+    labels.loc[valid, "split"] = "validation"
+    labels.loc[valid, "kmeans_cluster"] = label_valid
+    labels.to_csv(out / "kmeans_labels.csv", index=False, encoding="utf-8")
 
     def rating_by_cluster(labels, rating):
         return rating.groupby(labels).agg(["count", "mean", "std", "median"]).rename_axis("cluster")
