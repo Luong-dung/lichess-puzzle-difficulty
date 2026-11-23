@@ -84,7 +84,7 @@ class MLPTests(unittest.TestCase):
             )
 
             self.assertIn("seed", summary)
-            self.assertIn("details_frac_02", summary)
+            self.assertIn("best_configs", summary)
             self.assertIn("validation", summary)
 
             for name in (
