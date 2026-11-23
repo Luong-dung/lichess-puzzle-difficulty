@@ -173,6 +173,11 @@ def run_classification_nb(frame, features, out, seed=42, n_bins_list=(3, 4)):
     return run_classification(frame, features, out, build_nb_model, "naive_bayes", "nb", seed, n_bins_list)
 
 
+# Logistic Regression
+def run_classification_logistic(frame, features, out, seed=42, n_bins_list=(3, 4)):
+    from .models.logistic_regression import build_model as build_lr_model
+    return run_classification(frame, features, out, build_lr_model, "logistic_regression", "lr", seed, n_bins_list)
+
 
 def main():
     if hasattr(sys.stdout, "reconfigure"):
@@ -184,12 +189,16 @@ def main():
     parser.add_argument("--sample", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", default="outputs/classification")
+    parser.add_argument("--model", choices=["nb", "logistic", "both"], default="nb")
     args = parser.parse_args()
 
     frame = load_sample(args.data, args.sample, args.seed)
     features = make_features(frame)
     summary = {}
-    summary = run_classification_nb(frame, features, Path(args.output), seed=args.seed)
+    if args.model in ("nb", "both"):
+        summary["nb"] = run_classification_nb(frame, features, Path(args.output), seed=args.seed)
+    if args.model in ("logistic", "both"):
+        summary["logistic"] = run_classification_logistic(frame, features, Path(args.output), seed=args.seed)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
 
 
