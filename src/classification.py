@@ -3,6 +3,7 @@ Cung cấp các hàm xử lý nhãn dùng chung cho cả Naive Bayes và Logisti
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -183,6 +184,8 @@ def run_classification_logistic(frame, features, out, seed=42, n_bins_list=(3, 4
 
 
 def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         description="Phân loại độ khó bài cờ vua bằng Naive Bayes."
     )
