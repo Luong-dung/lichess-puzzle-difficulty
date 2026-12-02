@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Báo cáo giữa kỳ - Nhóm 3 - Dự đoán độ khó bài tập cờ vua Lichess</title>
+<style>
+  @page {
+    size: A4;
+    margin: 2cm 2cm 2cm 3cm;
+    @bottom-center { content: counter(page); font-family: "Times New Roman", serif; font-size: 11pt; }
+  }
+  @page :first { @bottom-center { content: none; } }
+  html { font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.3; color: #000; }
+  body { margin: 0; }
+  h1 { font-size: 15pt; text-transform: uppercase; margin: 16pt 0 8pt; break-after: avoid; }
+  .toc + h1, h1.newpage { page-break-before: always; margin-top: 0; }
+  h2 { font-size: 14pt; margin: 14pt 0 6pt; break-after: avoid; }
+  h3 { font-size: 13pt; font-style: italic; margin: 10pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 6pt; text-align: justify; }
+  ul, ol { margin: 0 0 6pt; padding-left: 1.3em; }
+  li { margin-bottom: 2pt; text-align: justify; }
+  table { border-collapse: collapse; margin: 6pt auto 4pt; font-size: 10.5pt; line-height: 1.2; break-inside: avoid; }
+  th, td { border: 1px solid #555; padding: 2pt 6pt; }
+  th { background: #eee; }
+  td.n { text-align: right; }
+  .cap { break-before: avoid; text-align: center; font-style: italic; font-size: 11pt; margin: 2pt 0 10pt; }
+  figure { margin: 6pt 0 2pt; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; max-height: 6.6cm; }
+  figcaption { font-style: italic; font-size: 11pt; margin-top: 3pt; }
+  .w70 img { max-width: 70%; } .w55 img { max-width: 55%; } .w45 img { max-width: 45%; }
+  .pair { display: flex; gap: 8pt; justify-content: center; }
+  .pair img { max-width: 48%; max-height: 6.2cm; object-fit: contain; }
+  b.best { font-weight: bold; }
+  em.f { font-style: italic; }
+
+  .cover { height: 25.5cm; border: 3px double #000; padding: 1.2cm 1cm; box-sizing: border-box;
+           display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .cover .top { font-size: 13pt; font-weight: bold; text-transform: uppercase; }
+  .cover .sub { margin-top: 6pt; font-size: 13pt; text-transform: uppercase; }
+  .cover .kind { margin-top: 3.5cm; font-size: 15pt; font-weight: bold; text-transform: uppercase; }
+  .cover .title { margin-top: 0.8cm; font-size: 20pt; font-weight: bold; text-transform: uppercase; line-height: 1.3; }
+  .cover table { margin-top: 2cm; font-size: 13pt; }
+  .cover table td { border: none; padding: 2pt 10pt; text-align: left; white-space: nowrap; }
+  .cover .date { margin-top: auto; font-size: 13pt; }
+  .toc { page-break-before: always; }
+  .toc ol { list-style: none; padding-left: 0; }
+  .toc ol ol { padding-left: 1.4em; }
+  .toc li { margin: 2pt 0; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="top">Trường Đại học Khoa học Tự nhiên</div>
+  <div class="sub">Bài tập lớn môn Học máy</div>
+  <div class="kind">Báo cáo giữa kỳ</div>
+  <div class="title">Dự đoán độ khó bài tập cờ vua<br>từ thế cờ (Lichess Puzzles)</div>
+  <table>
+    <tr><td><b>Giảng viên hướng dẫn:</b></td><td colspan="2">Cao Văn Chung</td></tr>
+    <tr><td><b>Nhóm:</b></td><td colspan="2">3</td></tr>
+    <tr><td><b>Sinh viên thực hiện:</b></td><td>Nguyễn Quốc Doanh (trưởng nhóm)</td><td>24001656</td></tr>
+    <tr><td></td><td>Lường Tiến Dũng</td><td>24001657</td></tr>
+    <tr><td></td><td>Trần Bảo Ngọc</td><td>24001691</td></tr>
+  </table>
+  <div class="date">Tháng 11 năm 2026</div>
+</section>
+
+<section class="toc">
+  <h2 style="text-align:center;font-size:16pt">MỤC LỤC</h2>
+  <ol>
+    <li>1. Giới thiệu bài toán</li>
+    <li>2. Dữ liệu và tiền xử lý
+      <ol><li>2.1. Nguồn dữ liệu</li><li>2.2. Thế cờ người giải và kiểm tra chất lượng</li><li>2.3. Lấy mẫu và chia tập</li><li>2.4. Trích xuất đặc trưng</li></ol></li>
+    <li>3. Phân tích khám phá dữ liệu</li>
+    <li>4. Giảm chiều dữ liệu: PCA và SVD</li>
+    <li>5. Mô hình hồi quy
+      <ol><li>5.1. Hồi quy tuyến tính và Ridge</li><li>5.2. Random Forest</li><li>5.3. Mạng nơ-ron MLP</li></ol></li>
+    <li>6. Phân loại khoảng Rating: Naive Bayes và Logistic Regression</li>
+    <li>7. Phân cụm: K-Means và GMM</li>
+    <li>8. So sánh tổng hợp</li>
+    <li>9. Kết luận và hướng phát triển</li>
+    <li>Phụ lục: Phân công công việc</li>
+  </ol>
+</section>
+
+<!-- ============================================================ -->
+<h1 class="newpage">1. Giới thiệu bài toán</h1>
+
+<p>Lichess là nền tảng cờ vua trực tuyến mã nguồn mở. Kho bài tập (puzzle) của Lichess gồm hơn 6 triệu thế cờ được trích từ các ván đấu thực. Mỗi bài có một chỉ số <b>Rating</b> thể hiện độ khó, được hệ thống cập nhật liên tục theo kết quả của người chơi giải bài, tương tự hệ số Elo/Glicko của người chơi.</p>
+
+<p>Một bài tập mới chưa có lượt giải nào thì chưa có Rating tin cậy. Nếu ước lượng được độ khó trực tiếp từ thế cờ, hệ thống có thể xếp bài phù hợp với trình độ người chơi ngay từ đầu. Nhóm đặt ra bài toán:</p>
+
+<p style="padding-left:1.2em"><i>Cho thế cờ (dạng FEN) mà người giải nhìn thấy, dự đoán Rating của bài tập.</i></p>
+
+<p>Bài toán được tiếp cận theo ba hướng:</p>
+<ul>
+  <li><b>Hồi quy:</b> dự đoán trực tiếp giá trị Rating bằng Ridge, Random Forest và mạng nơ-ron MLP.</li>
+  <li><b>Phân loại:</b> chia Rating thành 3 hoặc 4 khoảng độ khó, phân loại bằng Naive Bayes và Logistic Regression.</li>
+  <li><b>Phân cụm:</b> dùng K-Means và GMM để xem các thế cờ có tự tạo thành nhóm tương ứng với độ khó hay không.</li>
+</ul>
+
+<p>Một ràng buộc quan trọng là <b>chỉ dùng thông tin có trong thế cờ</b>. Lời giải, số nước lời giải, chủ đề chiến thuật (Themes), độ phổ biến và số lượt chơi đều không được dùng làm đầu vào: những thông tin này hoặc chứa đáp án, hoặc chỉ có sau khi bài đã được nhiều người giải, nên dùng chúng sẽ gây rò rỉ dữ liệu.</p>
+
+<p>Các nội dung giữa kỳ (tiền xử lý, giảm chiều, trực quan hóa và ít nhất hai mô hình) được trình bày ở mục 2 đến mục 5. Mục 6 và 7 là phần phân loại và phân cụm đã hoàn thành thêm.</p>
+
+<!-- ============================================================ -->
+<h1>2. Dữ liệu và tiền xử lý</h1>
+
+<h2>2.1. Nguồn dữ liệu</h2>
+<p>Dữ liệu lấy từ trang cơ sở dữ liệu công khai của Lichess (database.lichess.org, mục Puzzles), phát hành theo giấy phép CC0. Tệp tải về là CSV nén Zstandard; sau khi giải nén có <b>6.157.341 dòng</b>, dung lượng khoảng 1,14 GB. Mỗi dòng có các cột:</p>
+
+<table>
+  <tr><th>Cột</th><th>Ý nghĩa</th><th>Dùng làm đầu vào?</th></tr>
+  <tr><td>PuzzleId</td><td>Mã bài tập</td><td>Không (chỉ để kiểm tra trùng)</td></tr>
+  <tr><td>FEN</td><td>Thế cờ trước nước đi của đối thủ</td><td>Có, sau khi áp dụng nước đầu</td></tr>
+  <tr><td>Moves</td><td>Chuỗi nước đi: nước đầu của đối thủ, sau đó là lời giải</td><td>Chỉ dùng nước đầu tiên</td></tr>
+  <tr><td>Rating</td><td>Độ khó của bài</td><td>Biến mục tiêu</td></tr>
+  <tr><td>RatingDeviation, Popularity, NbPlays</td><td>Độ bất định, độ phổ biến, số lượt chơi</td><td>Không</td></tr>
+  <tr><td>Themes</td><td>Chủ đề chiến thuật</td><td>Không</td></tr>
+  <tr><td>GameUrl</td><td>Đường dẫn ván gốc</td><td>Không (dùng để chia tập theo ván)</td></tr>
+  <tr><td>OpeningTags, DailyDate</td><td>Tên khai cuộc, ngày đăng</td><td>Không</td></tr>
+</table>
+<p class="cap">Bảng 2.1. Các cột của tập dữ liệu</p>
+
+<p>Quét toàn bộ nguồn: chín cột từ PuzzleId đến GameUrl không có giá trị thiếu. OpeningTags thiếu 4.932.426 dòng và DailyDate thiếu 6.155.554 dòng, nhưng hai cột này không dùng làm đầu vào nên không loại dòng vì thiếu chúng.</p>
+
+<h2>2.2. Thế cờ người giải và kiểm tra chất lượng</h2>
+<p>Theo mô tả của Lichess, cột FEN là thế cờ <i>trước</i> nước đi của đối thủ. Nước đầu tiên trong Moves là nước "thiết lập", sau đó mới tới lượt người giải. Vì vậy nhóm áp dụng đúng một nước đầu để thu được <b>thế cờ người giải nhìn thấy</b> (gọi là PuzzleFEN) và chỉ trích xuất đặc trưng từ thế cờ này. Phiên bản đầu của nhóm tính đặc trưng trên FEN gốc. Khi sửa lại cho đúng PuzzleFEN, R² của Random Forest tăng từ 0,086 lên khoảng 0,15, cho thấy chi tiết này quan trọng.</p>
+
+<p>Mỗi bản ghi được kiểm tra tuần tự theo các bước sau; dòng không đạt bị loại:</p>
+<ol>
+  <li>Thiếu một trong các trường PuzzleId, FEN, Moves, Rating, GameUrl.</li>
+  <li>Rating không hữu hạn hoặc không dương.</li>
+  <li>GameUrl không đúng định dạng đường dẫn ván Lichess (mã ván 8 ký tự).</li>
+  <li>Trùng PuzzleId.</li>
+  <li>FEN không hợp lệ theo thư viện python-chess, hoặc nước thiết lập không phải nước hợp lệ.</li>
+  <li>Trùng thế cờ: hai bài có PuzzleFEN giống nhau (so bốn trường đầu, bỏ bộ đếm nước).</li>
+</ol>
+<p>Trên mẫu 20.000 dòng, không có dòng nào bị loại ở cả sáu bước. Đây là kết quả trên mẫu, không khẳng định toàn bộ nguồn không có lỗi.</p>
+
+<h2>2.3. Lấy mẫu và chia tập</h2>
+<p>Tệp nguồn quá lớn để đọc toàn bộ vào bộ nhớ, nên nhóm đọc theo từng khối 100.000 dòng. Mỗi dòng được gán một số ưu tiên ngẫu nhiên (seed 42) và giữ 20.000 dòng có ưu tiên nhỏ nhất. Cách này cho một mẫu ngẫu nhiên đều trên toàn tệp, tái lập được khi giữ nguyên tệp và seed. Mọi thành viên dùng chung mẫu này.</p>
+
+<p>Một ván cờ có thể sinh ra nhiều bài tập với thế cờ rất gần nhau. Nếu chia ngẫu nhiên theo dòng, các bài cùng ván có thể rơi vào cả train và validation, khiến kết quả lạc quan giả. Vì vậy nhóm <b>chia theo ván gốc</b> (nhóm theo mã ván trong GameUrl) với tỷ lệ validation 20%, 30% và 40%:</p>
+
+<table>
+  <tr><th>Tỷ lệ validation</th><th>Train</th><th>Validation</th><th>Giao mã ván</th><th>Giao thế cờ</th></tr>
+  <tr><td class="n">20%</td><td class="n">16.000</td><td class="n">4.000</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td class="n">30%</td><td class="n">14.000</td><td class="n">6.000</td><td class="n">0</td><td class="n">0</td></tr>
+  <tr><td class="n">40%</td><td class="n">12.000</td><td class="n">8.000</td><td class="n">0</td><td class="n">0</td></tr>
+</table>
+<p class="cap">Bảng 2.2. Kích thước các phép chia (mẫu 20.000 bài, seed 42)</p>
+
+<p>Mọi bước biến đổi (chuẩn hóa, mã hóa one-hot, giảm chiều, ngưỡng chia khoảng Rating, chọn siêu tham số) chỉ học trên tập train. Siêu tham số được chọn bằng kiểm định chéo GroupKFold 5 fold, nhóm theo ván, chỉ trên train; tập validation chỉ dùng một lần để báo cáo kết quả cuối.</p>
+
+<h2>2.4. Trích xuất đặc trưng</h2>
+<p>Từ PuzzleFEN, nhóm dùng thư viện python-chess để tính <b>34 đặc trưng</b>, chia làm ba nhóm:</p>
+
+<table>
+  <tr><th>Nhóm</th><th>Đặc trưng</th><th>Số cột</th></tr>
+  <tr><td rowspan="5">Vật chất và cấu trúc</td><td>Số tốt, mã, tượng, xe, hậu của mỗi bên</td><td class="n">10</td></tr>
+  <tr><td>Tổng vật chất mỗi bên (trọng số 1/3/3/5/9)</td><td class="n">2</td></tr>
+  <tr><td>Chênh lệch vật chất (trắng trừ đen)</td><td class="n">1</td></tr>
+  <tr><td>Chênh lệch vật chất theo bên tới lượt</td><td class="n">1</td></tr>
+  <tr><td>Chỉ số giai đoạn ván theo vật chất quân lớn (0 đến 1)</td><td class="n">1</td></tr>
+  <tr><td rowspan="4">Trạng thái FEN</td><td>Bốn quyền nhập thành</td><td class="n">4</td></tr>
+  <tr><td>Bên tới lượt (biến phân loại trắng/đen)</td><td class="n">1</td></tr>
+  <tr><td>Có nước bắt tốt qua đường hợp lệ</td><td class="n">1</td></tr>
+  <tr><td>Bộ đếm nửa nước và số nước của ván</td><td class="n">2</td></tr>
+  <tr><td rowspan="7">Chiến thuật</td><td>Số quân bị ghim vào vua của mỗi bên</td><td class="n">2</td></tr>
+  <tr><td>Số quân bị tấn công mà không được bảo vệ của mỗi bên</td><td class="n">2</td></tr>
+  <tr><td>Số ô bị mỗi bên tấn công</td><td class="n">2</td></tr>
+  <tr><td>Số ô quanh vua bị đối phương tấn công</td><td class="n">2</td></tr>
+  <tr><td>Số nước hợp lệ của bên tới lượt</td><td class="n">1</td></tr>
+  <tr><td>Số nước hợp lệ gây chiếu</td><td class="n">1</td></tr>
+  <tr><td>Bên tới lượt đang bị chiếu</td><td class="n">1</td></tr>
+  <tr><th colspan="2">Tổng</th><th class="n">34</th></tr>
+</table>
+<p class="cap">Bảng 2.3. Bộ 34 đặc trưng trích xuất từ thế cờ người giải</p>
+
+<p>Biến bên tới lượt được mã hóa one-hot, nên đầu vào sau tiền xử lý có 35 chiều. Đặc trưng số được chuẩn hóa về trung bình 0, độ lệch chuẩn 1 cho các mô hình tuyến tính, MLP và phân cụm. Random Forest dùng giá trị gốc. Hai cột "số vua" luôn bằng 1 đã bị loại vì là hằng số.</p>
+
+<p>Bộ đặc trưng được nhóm khóa ngày 18/11/2026; mọi kết quả trong báo cáo đều chạy trên bộ này.</p>
+
+<!-- ============================================================ -->
+<h1>3. Phân tích khám phá dữ liệu</h1>
+
+<h2>3.1. Phân bố Rating</h2>
+<p>Trên mẫu 20.000 bài, Rating có trung bình 1.465, độ lệch chuẩn 547, nhỏ nhất 399, lớn nhất 3.065. Tứ phân vị là 1.037, 1.411 và 1.865. Phân bố hơi lệch phải, trải rộng trên gần toàn bộ dải trình độ người chơi.</p>
+
+
+
+<h2>3.2. Phân bố đặc trưng</h2>
+<p>Không có đặc trưng hằng. Bên tới lượt gần cân bằng (trắng 51,4%, đen 48,6%). Các đặc trưng đếm quân có phân bố rời rạc; số nước của ván và số ô bị tấn công có phân bố liên tục, lệch phải.</p>
+
+<div class="pair">
+  <img src="../../outputs/eda/rating_distribution.png">
+  <img src="../../outputs/eda/feature_histograms.png">
+</div>
+<p class="cap">Hình 3.1. Trái: phân bố Rating trên mẫu 20.000 bài, tách theo bên tới lượt. Phải: phân bố một số đặc trưng</p>
+
+<h2>3.3. Tương quan với Rating</h2>
+<p>Tương quan Spearman đơn biến giữa từng đặc trưng và Rating đều <b>rất yếu</b>, |ρ| ≤ 0,10. Mạnh nhất là chênh lệch vật chất theo bên tới lượt (+0,093), bên tới lượt đang bị chiếu (+0,071), bộ đếm nửa nước (+0,066), số hậu trắng (+0,065), số ô quanh vua bị tấn công (+0,06) và số nước của ván (+0,063).</p>
+
+<p>Chênh lệch vật chất tính theo bên tới lượt có tương quan cao nhất, trong khi chênh lệch tính theo quân trắng gần như không tương quan. Điều này hợp lý: bài khó thường là bài mà bên giải đang hơn quân nhưng phải tìm ra cách thắng chính xác, còn màu quân tự nó không mang thông tin.</p>
+
+<div class="pair">
+  <img src="../../outputs/eda/rating_correlation.png">
+  <img src="../../outputs/eda/correlation_heatmap.png">
+</div>
+<p class="cap">Hình 3.2. Trái: tương quan Spearman của từng đặc trưng với Rating. Phải: ma trận tương quan giữa các đặc trưng</p>
+
+<p>Ma trận tương quan cho thấy nhiều nhóm đặc trưng tương quan mạnh với nhau: số quân với tổng vật chất, tổng vật chất với chỉ số giai đoạn ván, số ô bị tấn công với số nước hợp lệ. Đây là cơ sở để áp dụng giảm chiều ở mục 4, đồng thời là điểm cần lưu ý với Naive Bayes vốn giả định các đặc trưng độc lập.</p>
+
+<figure><img src="../../outputs/eda/rating_by_material_and_move.png"><figcaption>Hình 3.3. Trung vị và khoảng tứ phân vị của Rating theo tổng vật chất hai bên và theo số nước của ván</figcaption></figure>
+
+<p>Quan hệ giữa Rating và tổng vật chất không tuyến tính: thế cờ tàn cuộc rất ít quân (tổng vật chất khoảng 10) có trung vị Rating cao nhất, gần 1.850; thế cờ có tổng vật chất khoảng 25 đến 30 có trung vị thấp nhất, gần 1.170; sau đó tăng dần. Theo số nước của ván, trung vị Rating gần như không đổi. Khoảng tứ phân vị ở mọi mức đều rộng khoảng 700 đến 900 điểm.</p>
+
+<p><b>Nhận xét:</b> không có đặc trưng đơn lẻ nào dự đoán tốt Rating. Nếu bài toán giải được thì phải nhờ tổ hợp nhiều đặc trưng, có thể là tổ hợp phi tuyến.</p>
+
+<!-- ============================================================ -->
+<h1>4. Giảm chiều dữ liệu: PCA và SVD</h1>
+
+<h2>4.1. Phương pháp</h2>
+<p><b>PCA</b> (phân tích thành phần chính) tìm các hướng trực giao có phương sai lớn nhất của dữ liệu đã trừ trung bình. Các thành phần là vector riêng của ma trận hiệp phương sai, sắp theo trị riêng giảm dần.</p>
+
+<p><b>SVD</b> (phân rã giá trị suy biến) phân tích trực tiếp ma trận dữ liệu X = UΣVᵀ. Nếu dữ liệu đã trừ trung bình thì SVD cắt cụt cho cùng kết quả với PCA. Để so sánh có ý nghĩa, nhóm chạy SVD trên dữ liệu <b>chưa tâm hóa</b> (chỉ chia độ lệch chuẩn, không trừ trung bình). Cách này hay dùng cho dữ liệu thưa, nơi trừ trung bình sẽ phá vỡ tính thưa.</p>
+
+<p>Cả hai được học trên tập train (16.000 dòng, 35 chiều). Số chiều giữ lại theo yêu cầu là <b>1/3 số chiều gốc, k = 11</b>.</p>
+
+<h2>4.2. Phương sai giải thích</h2>
+<figure><img src="../../outputs/eda/pca_explained_variance.png"><figcaption>Hình 4.1. Phương sai giải thích của PCA (từng thành phần và tích lũy)</figcaption></figure>
+
+<table>
+  <tr><th>Chỉ số</th><th>Giá trị</th></tr>
+  <tr><td>Phương sai PC1 đến PC6</td><td>31,5%; 8,5%; 5,1%; 4,6%; 4,2%; 3,6%</td></tr>
+  <tr><td>Giữ k = 11 thành phần (1/3 số chiều)</td><td>73,0%</td></tr>
+  <tr><td>Số thành phần để đạt 80% / 90% / 95%</td><td>14 / 18 / 22</td></tr>
+  <tr><td>Số thành phần để đạt 100%</td><td>30</td></tr>
+</table>
+<p class="cap">Bảng 4.1. Phương sai giải thích của PCA</p>
+
+<p>PCA đạt 100% phương sai ở 30 chiều thay vì 35, vì có khoảng 5 chiều dư thừa tuyến tính: tổng vật chất và chênh lệch vật chất là tổ hợp tuyến tính của số quân, chỉ số giai đoạn ván gần như tuyến tính theo số quân, và hai cột one-hot của bên tới lượt có tổng bằng 1.</p>
+
+<figure><img src="../../outputs/eda/pca_loadings.png"><figcaption>Hình 4.2. Hệ số tải (loadings) của các thành phần chính đầu tiên</figcaption></figure>
+
+<p>PC1 (31,5%) chủ yếu mô tả <b>tổng lượng quân trên bàn cờ</b>, tức giai đoạn ván: khai cuộc nhiều quân, tàn cuộc ít quân. Các thành phần sau mô tả mức độ hoạt động của quân và an toàn vua.</p>
+
+<h2>4.3. So sánh PCA và SVD chưa tâm hóa</h2>
+<figure><img src="../../outputs/eda/pca_vs_svd_variance.png"><figcaption>Hình 4.3. Phương sai giữ lại và sai số tái tạo trên validation: PCA so với SVD chưa tâm hóa</figcaption></figure>
+
+<table>
+  <tr><th>k</th><th>PCA: phương sai (train)</th><th>SVD: phương sai (train)</th><th>PCA: phần không tái tạo (val)</th><th>SVD: phần không tái tạo (val)</th></tr>
+  <tr><td class="n">1</td><td class="n">31,5%</td><td class="n">19,4%</td><td class="n">69,4%</td><td class="n">81,7%</td></tr>
+  <tr><td class="n">4</td><td class="n">49,6%</td><td class="n">46,5%</td><td class="n">51,8%</td><td class="n">55,0%</td></tr>
+  <tr><td class="n">11</td><td class="n">73,0%</td><td class="n">71,0%</td><td class="n">26,9%</td><td class="n">29,1%</td></tr>
+</table>
+<p class="cap">Bảng 4.2. PCA và SVD chưa tâm hóa ở cùng số chiều</p>
+
+<p>Ở cùng số chiều, PCA luôn giữ được nhiều phương sai hơn và tái tạo tốt hơn. SVD chưa tâm hóa phải dùng thành phần đầu để mô tả vector trung bình của dữ liệu thay vì hướng biến thiên, nên cần 12 chiều mới đạt sai số của PCA ở 11 chiều. Khoảng chênh lớn nhất ở k nhỏ và thu hẹp khi k tăng.</p>
+
+<h2>4.4. Trực quan hóa theo Rating</h2>
+<figure><img src="../../outputs/eda/pca_vs_svd_projection.png"><figcaption>Hình 4.4. Chiếu tập validation lên hai thành phần đầu của PCA và SVD, tô màu theo Rating trung bình mỗi ô</figcaption></figure>
+
+<figure class="w55"><img src="../../outputs/eda/pca_components_by_rating.png"><figcaption>Hình 4.5. Các cặp thành phần PC1 đến PC4, tô màu theo Rating</figcaption></figure>
+
+<p>Khi chiếu lên các thành phần đầu, các điểm có Rating cao và thấp đan xen nhau, <b>không có vùng tách biệt</b>. Điều này khớp với tương quan đơn biến yếu ở mục 3: hướng có phương sai lớn nhất (giai đoạn ván) không phải là hướng liên quan đến độ khó. Do đó có thể dự đoán trước là giảm chiều không giám sát sẽ làm giảm chất lượng dự đoán; mục 5 kiểm chứng điều này.</p>
+
+<!-- ============================================================ -->
+<h1>5. Mô hình hồi quy</h1>
+
+<p>Ba mô hình hồi quy được huấn luyện trên cùng mẫu và cùng phép chia, với ba cách biểu diễn đầu vào: đặc trưng gốc (35 chiều), PCA k = 11 và SVD k = 11. Đối chứng là mô hình luôn dự đoán Rating trung bình của train. Độ đo gồm MAE, RMSE (đơn vị Rating) và R².</p>
+
+<h2>5.1. Hồi quy tuyến tính và Ridge</h2>
+<h3>Phương pháp</h3>
+<p>Hồi quy tuyến tính bình phương tối thiểu (OLS) tìm vector hệ số w cực tiểu tổng bình phương sai số ‖y − Xw‖². Ridge thêm số hạng phạt α‖w‖² để giảm phương sai của hệ số khi các đặc trưng tương quan mạnh với nhau, như trong dữ liệu này. Hệ số α được chọn trên lưới 10⁻³ đến 10⁴ bằng GroupKFold 5 fold trên train.</p>
+
+<h3>Kết quả</h3>
+<table>
+  <tr><th>Validation</th><th>Biểu diễn</th><th>Mô hình</th><th>RMSE train</th><th>RMSE val</th><th>MAE val</th><th>R² val</th></tr>
+  <tr><td>20%</td><td>gốc</td><td>Trung bình train</td><td class="n">547,9</td><td class="n">540,8</td><td class="n">451,1</td><td class="n">0,000</td></tr>
+  <tr><td>20%</td><td>gốc</td><td>OLS</td><td class="n">532,2</td><td class="n">524,2</td><td class="n">435,4</td><td class="n">0,061</td></tr>
+  <tr><td>20%</td><td>gốc</td><td>Ridge</td><td class="n">532,2</td><td class="n">524,2</td><td class="n">435,5</td><td class="n">0,061</td></tr>
+  <tr><td>20%</td><td>PCA k=11</td><td>Ridge</td><td class="n">541,0</td><td class="n">532,8</td><td class="n">444,0</td><td class="n">0,029</td></tr>
+  <tr><td>20%</td><td>SVD k=11</td><td>Ridge</td><td class="n">541,0</td><td class="n">532,8</td><td class="n">444,0</td><td class="n">0,030</td></tr>
+  <tr><td>30%</td><td>gốc</td><td>Ridge</td><td class="n">532,6</td><td class="n">526,2</td><td class="n">436,5</td><td class="n">0,054</td></tr>
+  <tr><td>40%</td><td>gốc</td><td>Ridge</td><td class="n">531,7</td><td class="n">529,5</td><td class="n">438,5</td><td class="n">0,052</td></tr>
+</table>
+<p class="cap">Bảng 5.1. Kết quả OLS và Ridge</p>
+
+<div class="pair">
+  <img src="../../outputs/linear/ridge_tuning_curve.png">
+  <img src="../../outputs/linear/ridge_learning_curve.png">
+</div>
+<p class="cap">Hình 5.1. Trái: RMSE kiểm định chéo theo α. Phải: learning curve của Ridge</p>
+
+<figure><img src="../../outputs/linear/ridge_residuals.png"><figcaption>Hình 5.2. Phần dư của Ridge trên validation</figcaption></figure>
+
+<h3>Nhận xét</h3>
+<ul>
+  <li><b>Mô hình underfit chứ không overfit.</b> RMSE train và validation chênh dưới 10 Rating. Learning curve gần phẳng từ khoảng 5.600 dòng train, nên thêm dữ liệu không giúp nhiều.</li>
+  <li><b>Regularization không quan trọng:</b> đường kiểm định chéo gần như phẳng khi α ≤ 10², Ridge và OLS cho kết quả như nhau.</li>
+  <li><b>Phần dư co về trung bình.</b> Nhóm Rating thấp nhất (399 đến 790) bị dự đoán cao hơn thực tế trung bình 762 điểm; nhóm cao nhất (2.208 đến 3.065) bị dự đoán thấp hơn 936 điểm.</li>
+  <li><b>Giảm còn 1/3 số chiều làm R² giảm một nửa</b> (0,061 xuống 0,029). Các thành phần giữ nhiều phương sai nhất mô tả lượng vật chất, không phải các tín hiệu yếu liên quan đến Rating.</li>
+  <li>Các hệ số chuẩn hóa lớn nhất: chênh lệch vật chất theo bên tới lượt (+71,9), số ô quân đen tấn công (−69,0), số nước của ván (+65,0), số ô quân trắng tấn công (−61,7), đang bị chiếu (+57,7). Do các đặc trưng tương quan với nhau, hệ số chỉ nên đọc như xu hướng.</li>
+</ul>
+
+<h2>5.2. Random Forest</h2>
+<h3>Phương pháp</h3>
+<p>Random Forest là tập hợp nhiều cây quyết định hồi quy. Mỗi cây học trên một mẫu bootstrap của train, và ở mỗi nút chỉ xét một tập con ngẫu nhiên các đặc trưng. Dự đoán là trung bình của các cây. Việc lấy trung bình nhiều cây ít tương quan với nhau làm giảm phương sai so với một cây đơn lẻ, đồng thời mô hình nắm bắt được quan hệ phi tuyến và tương tác giữa các đặc trưng.</p>
+
+<p>Nhóm thử 20 cấu hình ngẫu nhiên trong không gian: số cây {100, 200, 400}, độ sâu tối đa {8, 12, 16, 24, không giới hạn}, số mẫu tối thiểu ở lá {1, 2, 5, 10, 20}, tỷ lệ đặc trưng xét ở mỗi nút {0,3; 0,5; 0,8; 1,0; căn bậc hai}. Mỗi cấu hình được chấm bằng GroupKFold 5 fold trên train. Cấu hình được chọn theo <b>quy tắc 1-SE</b>: trong các cấu hình có RMSE kiểm định chéo không vượt quá mức tốt nhất cộng một sai số chuẩn, chọn cấu hình ít overfit nhất.</p>
+
+<h3>Kết quả</h3>
+<p>RMSE kiểm định chéo tốt nhất là 505,1. Ngưỡng 1-SE là 508,6, và 17/20 cấu hình nằm trong ngưỡng. Cấu hình được chọn: 100 cây, độ sâu tối đa 8, tối thiểu 20 mẫu ở lá, xét toàn bộ đặc trưng (RMSE kiểm định chéo 508,4).</p>
+
+<table>
+  <tr><th>Mô hình</th><th>Tập</th><th>MAE</th><th>RMSE</th><th>R²</th></tr>
+  <tr><td>Trung bình train</td><td>validation</td><td class="n">451,1</td><td class="n">540,8</td><td class="n">0,000</td></tr>
+  <tr><td>Random Forest</td><td>train</td><td class="n">404,2</td><td class="n">490,5</td><td class="n">0,199</td></tr>
+  <tr><td>Random Forest</td><td>validation</td><td class="n">413,0</td><td class="n">500,2</td><td class="n"><b>0,145</b></td></tr>
+</table>
+<p class="cap">Bảng 5.2. Kết quả Random Forest, validation 20%</p>
+
+<figure><img src="../../outputs/random_forest_v4/hyperparameter_effect.png"><figcaption>Hình 5.3. Ảnh hưởng của siêu tham số tới RMSE train và kiểm định chéo</figcaption></figure>
+
+<p>Cây sâu hoặc lá nhỏ làm RMSE train giảm mạnh mà RMSE kiểm định chéo gần như không đổi. Ví dụ cấu hình không giới hạn độ sâu với 1 mẫu ở lá có RMSE train 188,4 nhưng kiểm định chéo 508,2, tức overfit rõ. RMSE kiểm định chéo của mọi cấu hình chỉ nằm trong khoảng 505 đến 510: siêu tham số ảnh hưởng ít, giới hạn nằm ở đặc trưng.</p>
+
+<figure><img src="../../outputs/random_forest_v4/feature_importance.png"><figcaption>Hình 5.4. Độ quan trọng đặc trưng: impurity (train) và permutation (validation)</figcaption></figure>
+
+<p>Hai cách đo độ quan trọng thống nhất: <b>số nước hợp lệ gây chiếu</b> quan trọng nhất (tăng RMSE 33,8 điểm khi xáo trộn), tiếp theo là chỉ số giai đoạn ván, số nước của ván và chênh lệch vật chất theo bên tới lượt.</p>
+
+<figure><img src="../../outputs/random_forest_v4/residuals.png"><figcaption>Hình 5.5. Phần dư của Random Forest trên validation</figcaption></figure>
+
+<p>Tương tự Ridge, dự đoán co về trung bình: nhóm Rating 399 đến 959 có phần dư trung bình −583, nhóm 1.963 đến 3.065 có +708.</p>
+
+<h3>Random Forest trên dữ liệu giảm chiều</h3>
+<table>
+  <tr><th>Validation</th><th>Gốc: RMSE / R²</th><th>PCA k=11: RMSE / R²</th><th>SVD k=11: RMSE / R²</th></tr>
+  <tr><td>20%</td><td>500,2 / 0,145</td><td>516,0 / 0,090</td><td>513,9 / 0,097</td></tr>
+  <tr><td>30%</td><td>501,8 / 0,140</td><td>516,0 / 0,090</td><td>516,3 / 0,089</td></tr>
+  <tr><td>40%</td><td>505,5 / 0,136</td><td>519,0 / 0,089</td><td>519,8 / 0,087</td></tr>
+</table>
+<p class="cap">Bảng 5.3. Random Forest trên ba cách biểu diễn</p>
+
+<figure><img src="../../outputs/rf_reduction_v2/rf_pca_vs_svd.png"><figcaption>Hình 5.6. RMSE validation của Random Forest theo số chiều k của PCA và SVD</figcaption></figure>
+
+<p>Giảm còn 11 chiều làm Random Forest mất khoảng 1/3 R². PCA và SVD gần như ngang nhau (chênh không quá 2,1 điểm RMSE). Đáng chú ý, <b>ngay cả PCA giữ đủ 34 chiều vẫn kém dữ liệu gốc</b> (512,3 so với 500,2): phép xoay trộn các đặc trưng lại với nhau, trong khi cây quyết định chỉ cắt song song với trục, nên mất các ngưỡng có ý nghĩa trên từng đặc trưng gốc. Với Random Forest nên dùng đặc trưng gốc.</p>
+
+<h2>5.3. Mạng nơ-ron MLP</h2>
+<h3>Phương pháp</h3>
+<p>Perceptron nhiều lớp (MLP) gồm các lớp ẩn kết nối đầy đủ với hàm kích hoạt ReLU, huấn luyện bằng lan truyền ngược với bộ tối ưu Adam, phạt L2 (hệ số alpha) và dừng sớm khi sai số trên một phần train giữ lại không còn giảm. Rating mục tiêu được chuẩn hóa trên train để huấn luyện ổn định; dự đoán được đổi lại về đơn vị Rating trước khi tính độ đo.</p>
+
+<p>Siêu tham số được tìm bằng tìm kiếm ngẫu nhiên 15 cấu hình với GroupKFold 5 fold trên train: 1 đến 3 lớp ẩn với 32 đến 128 nơ-ron, alpha 10⁻⁴ đến 10⁻², tốc độ học ban đầu 10⁻³ đến 3×10⁻³, kích thước batch 128 hoặc 256. Cấu hình tốt nhất: 3 lớp ẩn (128, 64, 32), batch 128, alpha 10⁻⁴, tốc độ học 10⁻³.</p>
+
+<h3>Kết quả</h3>
+<table>
+  <tr><th>Validation</th><th>Biểu diễn</th><th>RMSE train</th><th>RMSE val</th><th>MAE val</th><th>R² val</th></tr>
+  <tr><td>20%</td><td>gốc</td><td class="n">472,7</td><td class="n">507,4</td><td class="n">415,5</td><td class="n">0,120</td></tr>
+  <tr><td>20%</td><td>PCA k=11</td><td class="n">504,3</td><td class="n">513,5</td><td class="n">422,8</td><td class="n">0,099</td></tr>
+  <tr><td>20%</td><td>SVD k=11</td><td class="n">505,5</td><td class="n">514,6</td><td class="n">424,4</td><td class="n">0,095</td></tr>
+  <tr><td>30%</td><td>gốc</td><td class="n">506,2</td><td class="n">514,0</td><td class="n">422,3</td><td class="n">0,098</td></tr>
+  <tr><td>40%</td><td>gốc</td><td class="n">501,2</td><td class="n">517,9</td><td class="n">423,5</td><td class="n">0,093</td></tr>
+</table>
+<p class="cap">Bảng 5.4. Kết quả MLP</p>
+
+<div class="pair">
+  <img src="../../outputs/mlp/mlp_loss_curve.png">
+  <img src="../../outputs/mlp/mlp_learning_curve.png">
+</div>
+<p class="cap">Hình 5.7. Trái: đường loss khi huấn luyện. Phải: learning curve của MLP</p>
+
+<figure><img src="../../outputs/mlp/mlp_residuals.png"><figcaption>Hình 5.8. Phần dư của MLP trên validation</figcaption></figure>
+
+<h3>Nhận xét</h3>
+<ul>
+  <li>MLP giảm RMSE 16,8 điểm so với Ridge và gần gấp đôi R² (0,120 so với 0,061), nhờ mô hình hóa được quan hệ phi tuyến.</li>
+  <li>Khoảng cách train và validation ở phép chia 20% là 34,7 điểm RMSE, lớn nhất trong ba mô hình, cho thấy MLP có xu hướng overfit nhẹ. Trên learning curve, RMSE validation vẫn giảm chậm khi tăng dữ liệu (khoảng 529 ở 2.000 dòng xuống 507 ở 16.000 dòng), nên MLP có thể hưởng lợi thêm từ mẫu lớn hơn, khác với Ridge.</li>
+  <li>Phần dư vẫn co về trung bình nhưng ít hơn Ridge: nhóm thấp nhất bị đoán cao hơn 655 điểm (Ridge: 762), nhóm cao nhất bị đoán thấp hơn 836 điểm (Ridge: 936).</li>
+  <li>Giảm còn 11 chiều làm R² giảm từ 0,120 xuống khoảng 0,095 đến 0,099. PCA và SVD gần như tương đương.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>6. Phân loại khoảng Rating</h1>
+
+<h2>6.1. Định nghĩa nhãn</h2>
+<p>Rating được chia thành 3 hoặc 4 khoảng có số lượng gần bằng nhau theo phân vị. <b>Ngưỡng phân vị được học trên train</b> rồi áp dụng cho validation. Ở phép chia 20%, 3 khoảng cắt tại 1.154 và 1.699 (dễ, vừa, khó); 4 khoảng cắt tại 1.036, 1.409 và 1.865. Đoán ngẫu nhiên cho accuracy 1/3 và 1/4. Độ đo chính là macro-F1 (trung bình F1 của các lớp), vì accuracy có thể cao giả khi mô hình chỉ đoán một lớp.</p>
+
+<h2>6.2. Phương pháp</h2>
+<p><b>Gaussian Naive Bayes</b> áp dụng định lý Bayes với giả định các đặc trưng độc lập có điều kiện theo lớp, và mỗi đặc trưng trong một lớp có phân bố chuẩn. Mô hình đơn giản, nhanh, không có siêu tham số cần tinh chỉnh.</p>
+
+<p><b>Logistic Regression</b> đa lớp (softmax) mô hình hóa xác suất mỗi lớp bằng hàm softmax của tổ hợp tuyến tính các đặc trưng, với phạt L2. Hệ số C (nghịch đảo độ mạnh phạt) được chọn trên lưới 10⁻⁴ đến 10² bằng GroupKFold 5 fold trên train, tiêu chí macro-F1.</p>
+
+<p>Cả hai mô hình chạy trên đặc trưng gốc và trên PCA giữ 1/3 số chiều (k = 11).</p>
+
+<h2>6.3. Kết quả</h2>
+<table>
+  <tr><th>Số khoảng</th><th>Biểu diễn</th><th>Mô hình</th><th>Acc train</th><th>Acc val</th><th>Macro-F1 val</th></tr>
+  <tr><td rowspan="6">3</td><td rowspan="3">gốc</td><td>Đoán lớp đông nhất</td><td class="n">0,334</td><td class="n">0,329</td><td class="n">0,165</td></tr>
+  <tr><td>Naive Bayes</td><td class="n">0,407</td><td class="n">0,390</td><td class="n">0,387</td></tr>
+  <tr><td>Logistic Regression</td><td class="n">0,411</td><td class="n">0,405</td><td class="n"><b>0,396</b></td></tr>
+  <tr><td rowspan="3">PCA k=11</td><td>Đoán lớp đông nhất</td><td class="n">0,334</td><td class="n">0,329</td><td class="n">0,165</td></tr>
+  <tr><td>Naive Bayes</td><td class="n">0,369</td><td class="n">0,362</td><td class="n">0,317</td></tr>
+  <tr><td>Logistic Regression</td><td class="n">0,378</td><td class="n">0,380</td><td class="n">0,375</td></tr>
+  <tr><td rowspan="6">4</td><td rowspan="3">gốc</td><td>Đoán lớp đông nhất</td><td class="n">0,251</td><td class="n">0,248</td><td class="n">0,099</td></tr>
+  <tr><td>Naive Bayes</td><td class="n">0,252</td><td class="n">0,248</td><td class="n">0,102</td></tr>
+  <tr><td>Logistic Regression</td><td class="n">0,331</td><td class="n">0,323</td><td class="n"><b>0,316</b></td></tr>
+  <tr><td rowspan="3">PCA k=11</td><td>Đoán lớp đông nhất</td><td class="n">0,251</td><td class="n">0,248</td><td class="n">0,099</td></tr>
+  <tr><td>Naive Bayes</td><td class="n">0,275</td><td class="n">0,280</td><td class="n">0,223</td></tr>
+  <tr><td>Logistic Regression</td><td class="n">0,306</td><td class="n">0,310</td><td class="n">0,306</td></tr>
+</table>
+<p class="cap">Bảng 6.1. Kết quả phân loại, validation 20%</p>
+
+<div class="pair">
+  <img src="../../outputs/logistic/lr_confusion_original_3bins.png">
+  <img src="../../outputs/classification/nb_confusion_original_3bins.png">
+</div>
+<p class="cap">Hình 6.1. Ma trận nhầm lẫn 3 khoảng, đặc trưng gốc. Trái: Logistic Regression. Phải: Naive Bayes</p>
+
+<h2>6.4. Nhận xét</h2>
+<ul>
+  <li><b>Hơn ngẫu nhiên nhưng không nhiều.</b> Logistic đạt accuracy 0,405 với 3 khoảng (ngẫu nhiên 0,333) và 0,323 với 4 khoảng (ngẫu nhiên 0,25). Kết quả ổn định qua ba tỷ lệ chia (chênh dưới 0,003), train và validation chỉ chênh khoảng 0,01, tức không overfit.</li>
+  <li><b>Khoảng giữa khó nhất.</b> Chỉ 24% bài mức vừa được Logistic đoán đúng; mô hình dồn dự đoán về hai đầu. Có 430/1.317 bài dễ bị đoán là khó, cho thấy cùng một dạng thế cờ có thể ứng với độ khó rất khác nhau.</li>
+  <li><b>Naive Bayes sụp đổ ở 4 khoảng</b> trên đặc trưng gốc: gần như chỉ đoán một lớp (macro-F1 0,102). Nguyên nhân là giả định độc lập bị vi phạm nặng bởi các đặc trưng tương quan mạnh (số quân, vật chất, số ô bị tấn công). Logistic không có giả định này nên giữ được 0,316.</li>
+  <li><b>PCA có tác dụng ngược nhau với hai mô hình.</b> Với Logistic, PCA làm giảm nhẹ macro-F1 (0,396 xuống 0,375 với 3 khoảng). Với Naive Bayes ở 4 khoảng, PCA tạo ra các thành phần không tương quan, làm giả định độc lập hợp lý hơn và đưa macro-F1 từ 0,102 lên 0,223.</li>
+  <li>Hệ số của Logistic nhất quán với Ridge: hướng "khó hơn" gắn với chênh lệch vật chất theo bên tới lượt, số nước của ván, đang bị chiếu; hướng "dễ hơn" gắn với số ô bị tấn công.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>7. Phân cụm: K-Means và GMM</h1>
+
+<h2>7.1. Phương pháp</h2>
+<p><b>K-Means</b> chia dữ liệu thành k cụm bằng cách lặp lại hai bước: gán mỗi điểm vào tâm gần nhất, rồi cập nhật tâm bằng trung bình các điểm trong cụm, nhằm cực tiểu tổng bình phương khoảng cách trong cụm. Mỗi k chạy 10 lần với khởi tạo khác nhau, k từ 2 đến 10, chọn k theo hệ số silhouette.</p>
+
+<p><b>GMM</b> (mô hình hỗn hợp Gauss) giả định dữ liệu sinh ra từ k phân bố chuẩn nhiều chiều, ước lượng tham số bằng thuật toán EM. Khác K-Means, GMM cho phép cụm có hình elip và gán điểm theo xác suất. Nhóm thử k từ 2 đến 8 với bốn dạng ma trận hiệp phương sai (full, tied, diag, spherical), chọn theo BIC nhỏ nhất.</p>
+
+<p>Cả hai chạy trên đặc trưng đã chuẩn hóa (học trên train). Để kiểm tra cụm có liên quan độ khó hay không, nhóm dùng: silhouette (chất lượng cụm), ARI và NMI so với nhãn 3 khoảng Rating, và eta² là tỷ lệ phương sai Rating được giải thích bởi nhãn cụm.</p>
+
+<h2>7.2. K-Means</h2>
+<figure><img src="../../outputs/clustering_v3/kmeans_elbow_silhouette.png"><figcaption>Hình 7.1. Phương pháp khuỷu tay và hệ số silhouette theo k</figcaption></figure>
+
+<p>Đường khuỷu tay không có điểm gãy rõ. Silhouette cao nhất ở k = 3 (0,217), nhưng giá trị này cho thấy cấu trúc cụm yếu.</p>
+
+<table>
+  <tr><th>Cụm</th><th>Đặc điểm tâm cụm</th><th>Số bài train</th><th>Rating TB (validation)</th></tr>
+  <tr><td>0</td><td>Trung cuộc: vật chất trắng khoảng 26, nước thứ 26, nhiều nước chiếu nhất</td><td class="n">9.965</td><td class="n">1.479</td></tr>
+  <tr><td>1</td><td>Khai cuộc: vật chất khoảng 34, nước thứ 13, còn quyền nhập thành</td><td class="n">1.253</td><td class="n">1.400</td></tr>
+  <tr><td>2</td><td>Tàn cuộc: vật chất khoảng 10, nước thứ 44, khoảng 18 nước hợp lệ</td><td class="n">4.782</td><td class="n">1.450</td></tr>
+</table>
+<p class="cap">Bảng 7.1. Ý nghĩa ba cụm K-Means</p>
+
+<figure><img src="../../outputs/clustering_v3/kmeans_k3_pca.png"><figcaption>Hình 7.2. Các cụm K-Means trên mặt phẳng PC1 và PC2, so với Rating</figcaption></figure>
+
+<p>K-Means tách thế cờ theo <b>giai đoạn ván</b> (khai cuộc, trung cuộc, tàn cuộc). Rating trung bình giữa các cụm chỉ chênh khoảng 80 điểm, trong khi độ lệch chuẩn trong mỗi cụm khoảng 490 đến 585. eta² trên validation bằng 0,002: cụm giải thích 0,2% phương sai Rating.</p>
+
+<h2>7.3. GMM</h2>
+<div class="pair">
+  <img src="../../outputs/clustering/gmm_bic_aic.png">
+  <img src="../../outputs/clustering/gmm_rating_by_cluster.png">
+</div>
+<p class="cap">Hình 7.3. Trái: BIC và AIC theo số thành phần và dạng hiệp phương sai. Phải: phân bố Rating trong từng cụm GMM</p>
+
+<p>Dạng hiệp phương sai full cho BIC thấp hơn hẳn các dạng khác, phản ánh tương quan mạnh giữa các đặc trưng. BIC giảm liên tục khi tăng k, nên cấu hình được chọn là k = 8, dạng full. Silhouette chỉ 0,072 trên train và 0,070 trên validation: các thế cờ tạo thành một đám mây liên tục, không có ranh giới cụm rõ.</p>
+
+
+
+<h2>7.4. So sánh K-Means và GMM</h2>
+<table>
+  <tr><th>Phương pháp</th><th>k</th><th>Cách chọn</th><th>Silhouette train</th><th>ARI</th><th>NMI</th><th>eta² Rating</th></tr>
+  <tr><td>K-Means</td><td class="n">3</td><td>silhouette lớn nhất</td><td class="n">0,217</td><td class="n">không tính</td><td class="n">không tính</td><td class="n">0,002</td></tr>
+  <tr><td>GMM (full)</td><td class="n">8</td><td>BIC nhỏ nhất</td><td class="n">0,072</td><td class="n">0,002</td><td class="n">0,004</td><td class="n">0,010</td></tr>
+</table>
+<p class="cap">Bảng 7.2. So sánh hai phương pháp phân cụm (validation 20%)</p>
+
+<p>K-Means cho cụm gọn hơn theo silhouette; GMM với 8 cụm giải thích phần phương sai Rating nhỉnh hơn (1% so với 0,2%) nhưng vẫn không đáng kể. ARI và NMI xấp xỉ 0. <b>Cả hai phương pháp đều phân nhóm thế cờ theo cấu trúc bàn cờ, không theo độ khó.</b> Hai thế cờ có cùng lượng quân và cấu trúc tương tự có thể chênh nhau hàng nghìn điểm Rating chỉ vì một bên có một nước chiến thuật ẩn.</p>
+
+<!-- ============================================================ -->
+<h1>8. So sánh tổng hợp</h1>
+
+<h2>8.1. Hồi quy</h2>
+<table>
+  <tr><th>Biểu diễn</th><th>Mô hình</th><th>RMSE train</th><th>RMSE val</th><th>MAE val</th><th>R² val</th><th>Chênh RMSE val − train</th></tr>
+  <tr><td rowspan="4">gốc</td><td>Trung bình train</td><td class="n">547,9</td><td class="n">540,8</td><td class="n">451,1</td><td class="n">0,000</td><td class="n">−7,1</td></tr>
+  <tr><td>Ridge</td><td class="n">532,2</td><td class="n">524,2</td><td class="n">435,5</td><td class="n">0,061</td><td class="n">−8,0</td></tr>
+  <tr><td>Random Forest</td><td class="n">490,5</td><td class="n"><b>500,2</b></td><td class="n"><b>413,0</b></td><td class="n"><b>0,145</b></td><td class="n">9,7</td></tr>
+  <tr><td>MLP</td><td class="n">472,7</td><td class="n">507,4</td><td class="n">415,5</td><td class="n">0,120</td><td class="n">34,7</td></tr>
+  <tr><td rowspan="3">PCA k=11</td><td>Ridge</td><td class="n">541,0</td><td class="n">532,8</td><td class="n">444,0</td><td class="n">0,029</td><td class="n">−8,2</td></tr>
+  <tr><td>Random Forest</td><td class="n">497,7</td><td class="n">516,0</td><td class="n">427,7</td><td class="n">0,090</td><td class="n">18,4</td></tr>
+  <tr><td>MLP</td><td class="n">504,3</td><td class="n">513,5</td><td class="n">422,8</td><td class="n">0,099</td><td class="n">9,2</td></tr>
+  <tr><td rowspan="3">SVD k=11</td><td>Ridge</td><td class="n">541,0</td><td class="n">532,8</td><td class="n">444,0</td><td class="n">0,030</td><td class="n">−8,2</td></tr>
+  <tr><td>Random Forest</td><td class="n">496,2</td><td class="n">513,9</td><td class="n">425,0</td><td class="n">0,097</td><td class="n">17,7</td></tr>
+  <tr><td>MLP</td><td class="n">505,5</td><td class="n">514,6</td><td class="n">424,4</td><td class="n">0,095</td><td class="n">9,1</td></tr>
+</table>
+<p class="cap">Bảng 8.1. So sánh các mô hình hồi quy, validation 20%. SVD của Random Forest là SVD chưa tâm hóa; SVD của Ridge và MLP là SVD sau chuẩn hóa có tâm, gần trùng PCA</p>
+
+
+
+<h2>8.2. Phân loại và phân cụm</h2>
+<p>Logistic Regression trên đặc trưng gốc tốt nhất ở cả 3 và 4 khoảng (Bảng 6.1). Kết quả phân cụm đã được so sánh ở Bảng 7.2.</p>
+
+<h2>8.3. Nhận xét chung</h2>
+<ul>
+  <li><b>Random Forest tốt nhất</b> cho hồi quy (R² 0,145), tiếp theo là MLP (0,120) và Ridge (0,061). Hai mô hình phi tuyến hơn hẳn mô hình tuyến tính, cho thấy tương tác giữa các đặc trưng có ý nghĩa.</li>
+  <li><b>Giảm chiều không giám sát làm giảm chất lượng ở mọi mô hình hồi quy.</b> Hướng có phương sai lớn nhất (giai đoạn ván) không phải hướng liên quan đến độ khó. Ngoại lệ duy nhất là Naive Bayes 4 khoảng, nơi PCA giúp khử tương quan.</li>
+  <li><b>PCA và SVD gần như ngang nhau về dự đoán</b>, dù PCA giữ được nhiều phương sai hơn ở cùng số chiều.</li>
+  <li><b>Mọi mô hình đều underfit và dự đoán co về trung bình.</b> Tuning siêu tham số chỉ thay đổi kết quả vài điểm RMSE; learning curve của Ridge và Random Forest gần phẳng. Giới hạn nằm ở thông tin mà đặc trưng tĩnh từ FEN mang lại, không phải ở mô hình hay lượng dữ liệu.</li>
+  <li><b>Chất lượng đặc trưng quan trọng hơn mô hình:</b> chỉ riêng việc tính đặc trưng trên đúng thế cờ người giải và bổ sung đặc trưng chiến thuật đã gần gấp đôi R² của Random Forest (0,086 lên 0,145).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1>9. Kết luận và hướng phát triển</h1>
+
+<h2>9.1. Kết luận</h2>
+<p>Nhóm đã xây dựng quy trình đầy đủ để dự đoán độ khó bài tập cờ vua từ thế cờ: lấy mẫu có kiểm soát từ tệp 6,16 triệu dòng, kiểm tra chất lượng, trích xuất 34 đặc trưng từ đúng thế cờ người giải, chia tập theo ván để tránh rò rỉ, giảm chiều bằng PCA và SVD, rồi so sánh ba mô hình hồi quy, hai mô hình phân loại và hai phương pháp phân cụm trên cùng một mẫu và phép chia.</p>
+
+<p>Kết quả cho thấy <b>thế cờ tĩnh chỉ giải thích được khoảng 15% phương sai Rating</b> (Random Forest, R² 0,145). Độ khó của bài tập chủ yếu nằm ở lời giải: độ sâu tính toán, nước yên lặng, nước hy sinh. Những yếu tố này đặc trưng đếm quân và quan hệ tấn công chỉ phản ánh gián tiếp, còn lời giải thì không được dùng làm đầu vào để tránh rò rỉ.</p>
+
+<h2>9.2. Hạn chế</h2>
+<ul>
+  <li>Mẫu 20.000 bài là nhỏ so với 6,16 triệu bài; learning curve cho thấy thêm dữ liệu ít cải thiện Ridge và Random Forest, nhưng MLP vẫn còn cải thiện chậm.</li>
+  <li>Chưa có tập test độc lập riêng. Siêu tham số được chọn bằng kiểm định chéo trên train nên validation vẫn là đánh giá ngoài mẫu, nhưng nếu tiếp tục điều chỉnh nhiều lần cần tách thêm tập test.</li>
+  <li>Thế cờ gần giống nhau giữa các ván khác nhau chưa được xem là trùng.</li>
+  <li>Đặc trưng tấn công dùng quan hệ hình học, không phân tích trao đổi quân tối ưu.</li>
+</ul>
+
+<h2>9.3. Hướng phát triển</h2>
+<ul>
+  <li>Biểu diễn bàn cờ đầy đủ hơn, ví dụ mã hóa one-hot 64 ô × 12 loại quân, kết hợp với mạng tích chập.</li>
+  <li>Đặc trưng từ phân tích nhanh của engine cờ trên thế cờ người giải (ví dụ chênh lệch đánh giá giữa nước tốt nhất và nước tốt thứ hai) mà không dùng lời giải có sẵn.</li>
+  <li>Tăng cỡ mẫu khi đã có đặc trưng giàu thông tin hơn.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h1 class="newpage">Phụ lục: Phân công công việc</h1>
+
+<table>
+  <tr><th style="width:4.2cm">Thành viên</th><th>Nội dung phụ trách</th></tr>
+  <tr><td>Nguyễn Quốc Doanh<br>(trưởng nhóm)</td><td>Tiền xử lý và trích xuất đặc trưng; EDA; PCA và so sánh PCA với SVD chưa tâm hóa; hồi quy tuyến tính và Ridge; Logistic Regression; tổng hợp bảng so sánh; ghép báo cáo</td></tr>
+  <tr><td>Lường Tiến Dũng</td><td>Random Forest (tinh chỉnh, độ quan trọng đặc trưng, phần dư); Random Forest trên PCA và SVD; K-Means; hướng dẫn tái lập</td></tr>
+  <tr><td>Trần Bảo Ngọc</td><td>MLP (tinh chỉnh, đường loss, phần dư); định nghĩa nhãn khoảng Rating và Naive Bayes; GMM và so sánh với K-Means; slide trình bày</td></tr>
+</table>
+<p class="cap">Bảng A.1. Phân công công việc</p>
+
+<p>Cả nhóm cùng rà soát phần đọc dữ liệu, trích xuất đặc trưng và đánh giá; thống nhất dùng chung mẫu 20.000 bài, seed 42 và cùng phép chia theo ván cho mọi mô hình.</p>
+
+</body>
+</html>
