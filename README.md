@@ -1,55 +1,126 @@
-# Lichess Puzzle Difficulty
+# Nhóm 3: Dự đoán độ khó bài tập cờ vua Lichess
 
-Bài tập lớn học máy cho nhóm 3 người: dự đoán Rating bài tập cờ vua bằng Ridge,
-Random Forest và MLP. Đây là khung thực nghiệm ban đầu, chưa phải bài nộp hoàn chỉnh.
+Trường Đại học Khoa học Tự nhiên. Bài tập lớn môn Học máy, báo cáo giữa kỳ.
+Giảng viên hướng dẫn: Cao Văn Chung.
 
-## Cấu trúc
+## 1. Thành viên và phần việc
 
-```text
-src/data.py           Đọc từng chunk và lấy mẫu toàn tệp bằng ưu tiên ngẫu nhiên
-src/features.py       Trích xuất 34 đặc trưng từ FEN
-src/models/linear.py  Thành viên 1: Ridge
-src/models/random_forest.py    Thành viên 2: Random Forest
-src/models/mlp.py     Thành viên 3: MLP
-src/evaluation.py     MAE, RMSE, R²
-src/run.py            Thực nghiệm chung
-docs/PHAN_CONG.md     Phân công và checklist yêu cầu còn lại
+| Thành viên | Mã SV | Vai trò | Phần việc |
+|---|---|---|---|
+| Nguyễn Quốc Doanh | 24001656 | Trưởng nhóm, Thành viên 1 | Tiền xử lý và trích xuất 34 đặc trưng từ FEN; EDA; PCA và so sánh với SVD chưa tâm hóa; hồi quy tuyến tính (OLS) và Ridge; Logistic Regression; tổng hợp bảng so sánh cuối; ghép báo cáo |
+| Lường Tiến Dũng | 24001657 | Thành viên 2 | Random Forest (tinh chỉnh bằng GroupKFold, độ quan trọng đặc trưng, phần dư, learning curve); Random Forest trên PCA và SVD; K-Means; hướng dẫn tái lập |
+| Trần Bảo Ngọc | 24001691 | Thành viên 3 | MLP (tinh chỉnh, đường loss, phần dư); chia nhãn khoảng Rating và Naive Bayes; GMM và so sánh với K-Means; slide trình bày |
+
+Cả nhóm cùng rà soát các phần dùng chung (đọc dữ liệu, trích xuất đặc trưng, đánh giá)
+và dùng chung một mẫu, một seed, một cách chia tập cho mọi mô hình.
+
+## 2. Tải dữ liệu
+
+- Nguồn: Lichess open database, mục Puzzles: <https://database.lichess.org/#puzzles>
+- Tệp tải trực tiếp: <https://database.lichess.org/lichess_db_puzzle.csv.zst>
+  (CSV nén Zstandard, khoảng 300 MB; giấy phép CC0).
+- Bản nhóm dùng có 6.157.341 dòng, khoảng 1,14 GB sau giải nén. Lichess cập nhật tệp
+  định kỳ nên bản tải mới có thể nhiều dòng hơn và cho kết quả lệch nhẹ.
+
+Giải nén thành `lichess_db_puzzle.csv` và đặt ở **thư mục gốc của dự án**. Có hai cách:
+
+```powershell
+# Cách 1: có công cụ zstd
+zstd -d -k lichess_db_puzzle.csv.zst
+
+# Cách 2: dùng thư viện zstandard đã có trong requirements.txt
+python -c "import zstandard; zstandard.ZstdDecompressor().copy_stream(open('lichess_db_puzzle.csv.zst','rb'), open('lichess_db_puzzle.csv','wb'))"
 ```
 
-## Cài đặt và chạy
+Nếu đặt tệp ở nơi khác, truyền đường dẫn cho mỗi script bằng `--data DUONG_DAN`.
+Dữ liệu và thư mục `outputs/` không có trong gói mã nguồn.
 
-Hướng dẫn tiền xử lý, kiểm tra chất lượng và mô tả đặc trưng:
-[docs/DU_LIEU.md](docs/DU_LIEU.md).
+## 3. Cài đặt
 
-Python 3.10 trở lên. Chạy từ thư mục gốc:
+Python 3.10 trở lên. Chạy từ thư mục gốc của dự án:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m src.run --sample 20000
+.venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-Dữ liệu lấy từ https://database.lichess.org/ (mục Puzzles).
-Tải CSV Zstandard và giải nén thành `lichess_db_puzzle.csv` ở thư mục gốc,
-hoặc truyền `--data DUONG_DAN`. Không đưa dữ liệu vào Git.
-Bản dữ liệu cục bộ đã kiểm tra có 6.157.341 dòng, CSV 1.139.783.132 byte;
-bản tải mới có thể khác. Ngày cập nhật bản nguồn cần được nhóm xác minh và ghi lại.
+Thư viện: numpy, pandas, scikit-learn, matplotlib, seaborn, python-chess, zstandard.
+
+## 4. Tổ chức thư mục
+
+```text
+lichess-puzzle-difficulty/
+├── lichess_db_puzzle.csv      Dữ liệu gốc (tự tải, không kèm theo)
+├── requirements.txt
+├── README.md
+├── docs/                      Ghi chú kết quả của từng thành viên
+│   ├── DU_LIEU.md             Mô tả tiền xử lý và 34 đặc trưng
+│   ├── PHAN_CONG.md           Phân công và lịch làm việc
+│   └── THANH_VIEN_1/2/3.md    Kết quả chi tiết từng thành viên
+├── src/
+│   ├── data.py                Lấy mẫu theo khối, kiểm tra chất lượng, chia tập theo ván
+│   ├── features.py            Trích xuất 34 đặc trưng từ thế cờ người giải
+│   ├── preprocessing.py       Chuẩn hóa, one-hot, PCA/SVD (chỉ fit trên train)
+│   ├── evaluation.py          MAE, RMSE, R²
+│   ├── sample_cache.py        Dùng lại mẫu đã làm sạch nếu khớp seed và cỡ mẫu
+│   ├── plot_style.py          Kiểu biểu đồ dùng chung
+│   ├── models/                Định nghĩa mô hình: linear, random_forest, mlp,
+│   │                          logistic_regression, naive_bayes
+│   ├── prepare.py             Bước 1: tạo mẫu sạch, báo cáo chất lượng, phép chia
+│   ├── eda.py                 EDA, PCA, so sánh PCA và SVD
+│   ├── linear_analysis.py     OLS và Ridge
+│   ├── tune_random_forest.py  Tinh chỉnh Random Forest
+│   ├── rf_reduction.py        Random Forest trên gốc / PCA / SVD
+│   ├── mlp_analysis.py        MLP
+│   ├── classification.py      Chia nhãn khoảng Rating, Naive Bayes
+│   ├── logistic_analysis.py   Logistic Regression
+│   ├── kmeans_analysis.py     K-Means
+│   ├── clustering_gmm.py      GMM
+│   ├── compare.py             Gom kết quả thành bảng so sánh cuối
+│   ├── slide_figures.py       Vẽ hình cho slide thuyết trình
+│   ├── run.py                 Runner baseline chung cho ba mô hình hồi quy
+│   └── check_baseline.py      Kiểm tra nhanh Ridge so với dự đoán trung bình
+├── tests/                     Kiểm thử đơn vị (unittest)
+└── outputs/                   Kết quả sinh ra khi chạy (bảng CSV, JSON, hình PNG)
+```
+
+## 5. Kịch bản thực nghiệm
+
+Thiết lập chung cho mọi thực nghiệm: mẫu ngẫu nhiên 20.000 bài lấy đều trên toàn tệp,
+seed 42; chia train/validation theo ván gốc (GameUrl) với tỷ lệ validation 20%, 30%, 40%;
+tinh chỉnh siêu tham số bằng GroupKFold 5 fold chỉ trên train; chuẩn hóa, giảm chiều và
+ngưỡng chia nhãn chỉ học trên train. Giảm chiều giữ 1/3 số chiều (k = 11 trên 35 chiều).
+
+Chạy theo đúng thứ tự dưới đây từ thư mục gốc. Bước 1 tạo mẫu sạch để các bước sau dùng lại,
+nên không phải quét lại tệp CSV 1,1 GB.
+
+| Bước | Lệnh | Nội dung | Kết quả ghi vào | Thời gian ước tính |
+|---|---|---|---|---|
+| 1 | `python -m src.prepare --sample 20000 --seed 42 --output outputs/features_v2` | Lấy mẫu, làm sạch, trích xuất đặc trưng, tạo phép chia | `outputs/features_v2/` | ~1 phút |
+| 2 | `python -m src.eda` | EDA, PCA, so sánh PCA và SVD | `outputs/eda/` | ~1 phút |
+| 3 | `python -m src.linear_analysis` | OLS và Ridge, chọn alpha | `outputs/linear/` | ~1 phút |
+| 4 | `python -m src.tune_random_forest` | Tinh chỉnh Random Forest | `outputs/random_forest_v4/` | ~3 phút |
+| 5 | `python -m src.rf_reduction` | Random Forest trên gốc, PCA, SVD (dùng tham số của bước 4) | `outputs/rf_reduction_v2/` | ~2 phút |
+| 6 | `python -m src.mlp_analysis` | Tinh chỉnh và đánh giá MLP | `outputs/mlp/` | vài phút |
+| 7 | `python -m src.classification` | Chia nhãn khoảng Rating, Naive Bayes | `outputs/classification/` | ~1 phút |
+| 8 | `python -m src.logistic_analysis` | Logistic Regression trên cùng nhãn | `outputs/logistic/` | ~1 phút |
+| 9 | `python -m src.kmeans_analysis` | K-Means, chọn k | `outputs/clustering_v3/` | ~15 giây |
+| 10 | `python -m src.clustering_gmm` | GMM, chọn số thành phần bằng BIC | `outputs/clustering/` | ~1 phút |
+| 11 | `python -m src.compare` | Gom kết quả thành bảng so sánh cuối | `outputs/comparison/` | vài giây |
+| 12 | `python -m src.slide_figures` | Vẽ lại hình cho slide (nhãn tiếng Việt) | `outputs/slides/` | ~1 phút |
+
+Mặc định mọi script dùng `--sample 20000 --seed 42`, nên không cần truyền lại tham số.
+Bảng so sánh tổng hợp nằm ở `outputs/comparison/comparison.md`.
+
+Chạy kiểm thử:
 
 ```powershell
-zstd -d -k lichess_db_puzzle.csv.zst
-python -m src.run --sample 1000 --models ridge random_forest
+python -m unittest discover -s tests -v
 ```
 
-Kết quả nằm trong `outputs/metrics.csv`, gồm lỗi train và validation.
-Mặc định lấy mẫu 20.000 bản ghi để thử nghiệm, không đọc toàn bộ CSV vào RAM.
-Seed 42; các mô hình dùng cùng phép chia theo GameUrl. Tỷ lệ chia tính theo nhóm
-ván nên tỷ lệ số bản ghi thực tế có thể chênh nhẹ. Mỗi lần chạy quét toàn bộ CSV.
-Chuẩn hóa, mã hóa và giảm chiều chỉ fit trên train; chuẩn hóa Rating cũng chỉ fit
-trên train để MLP ổn định, dự đoán và các độ đo vẫn ở đơn vị Rating gốc.
+## 6. Ràng buộc chống rò rỉ dữ liệu
 
-Runner hiện là baseline với siêu tham số cố định. Cần thêm tuning trên train,
-phân tích phần dư, phân cụm, phân loại bổ sung, trực quan hóa, báo cáo và slide
-theo `docs/PHAN_CONG.md`. Validation dùng để so sánh ban đầu; nếu tối ưu mô hình
-nhiều lần cần tách thêm tập test cuối cùng. Cần kiểm tra trùng thế cờ giữa các ván.
-
-Đầu vào dùng thế cờ sau nước thiết lập đầu tiên trong Moves (PuzzleFEN), đúng định dạng Lichess. Không dùng các nước tiếp theo, độ dài lời giải, RatingDeviation, Popularity, NbPlays hoặc Themes làm đặc trưng.
+- Đặc trưng chỉ tính từ thế cờ người giải nhìn thấy (FEN sau khi áp dụng nước đầu tiên trong Moves).
+- Không dùng lời giải, số nước lời giải, Themes, RatingDeviation, Popularity, NbPlays làm đầu vào.
+- Các bài cùng một ván gốc luôn nằm cùng phía train hoặc validation.
