@@ -87,11 +87,12 @@ Logistic, so sánh, kết luận); Dũng 5–6 trang; Ngọc 5–6 trang.
 - [x] Xác thực FEN bằng python-chess; thống kê thiếu, lỗi, trùng thế cờ.
 - [x] EDA, biểu đồ 4–6 thành phần, phương sai giải thích và so sánh hai cách giảm chiều.
 - [x] Bổ sung đặc trưng python-chess (34 thuộc tính, khóa 18/11); chạy lại EDA, PCA, Ridge (Doanh, xong 17/11).
-- [ ] K-Means và GMM; đánh giá định lượng, trực quan hóa và đối chiếu Rating (Dũng, Ngọc, 20–21/11).
-- [ ] Điều chỉnh siêu tham số trên train; phân tích overfit và phần dư (Ridge xong; RF, MLP 19/11).
-- [ ] Phân loại bổ sung: chia Rating thành 3–4 khoảng gần cân bằng; ngưỡng học từ train (Ngọc, 18/11).
-- [ ] Naive Bayes và Logistic trên đặc trưng gốc và giảm còn 1/3 số chiều (Ngọc, Doanh, 19–20/11).
-- [ ] Báo cáo 15–20 trang, slide, hướng dẫn tái lập và bảng so sánh cuối cùng (cả nhóm, 23–28/11).
+- [x] K-Means và GMM; đánh giá định lượng, trực quan hóa và đối chiếu Rating (Dũng: `src/kmeans_analysis.py`; Ngọc: `src/clustering_gmm.py`).
+- [x] Điều chỉnh siêu tham số trên train bằng GroupKFold; phân tích overfit và phần dư (Ridge, RF, MLP).
+- [x] Phân loại bổ sung: chia Rating thành 3 và 4 khoảng theo phân vị học từ train (Ngọc, `src/classification.py`).
+- [x] Naive Bayes và Logistic trên đặc trưng gốc và giảm còn 1/3 số chiều (Ngọc, Doanh).
+  Logistic xong 21/11 (`src/logistic_analysis.py`, C chọn bằng GroupKFold); `src/compare.py` xong 21/11.
+- [x] Báo cáo, slide, hướng dẫn tái lập (`README.md`) và bảng so sánh cuối (`outputs/comparison/comparison.md`).
 
 ## Mốc
 
