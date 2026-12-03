@@ -320,7 +320,7 @@ def main():
     parser.add_argument("--k-min", type=int, default=2)
     parser.add_argument("--k-max", type=int, default=8)
     parser.add_argument("--output", default="outputs/clustering")
-    parser.add_argument("--kmeans-labels", default="outputs/clustering/kmeans_labels.csv")
+    parser.add_argument("--kmeans-labels", default="outputs/clustering_v3/kmeans_labels.csv")
     args = parser.parse_args()
 
     frame = load_sample(args.data, args.sample, args.seed)
