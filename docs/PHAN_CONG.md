@@ -97,6 +97,7 @@ Logistic, so sánh, kết luận); Dũng 5–6 trang; Ngọc 5–6 trang.
 ## Mốc
 
 - Đăng ký: 23:59 ngày 31/10/2026; chỉ trưởng nhóm đăng ký.
-- Giữa kỳ: tiền xử lý, giảm chiều, trực quan hóa và ít nhất hai mô hình hoàn tất.
+- Giữa kỳ: tiền xử lý, giảm chiều, trực quan hóa và ít nhất hai mô hình hoàn tất (đã xong).
+- Cuối kỳ (Final): hoàn tất đủ 2 phương pháp giảm chiều (PCA, SVD), 2 phương pháp phân cụm (K-Means, GMM) với độ đo định lượng, 3 mô hình hồi quy (OLS/Ridge, Random Forest, MLP) qua 3 tỷ lệ train:val + phần dư vs đầu vào, chuyển bài toán phân loại 3–4 mức (Naive Bayes, Logistic), 4 Jupyter Notebooks có kết quả inline, báo cáo 15 trang A4, slide 13 trang và hướng dẫn `.txt`.
 - Khóa đặc trưng: 18/11/2026. Code hoàn tất: 22/11/2026. Nộp: 29/11/2026.
 - Đã xác nhận với giảng viên: cần ít nhất 15 thuộc tính sau trích xuất từ FEN.

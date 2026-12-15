@@ -1,6 +1,6 @@
 # Nhóm 3: Dự đoán độ khó bài tập cờ vua Lichess
 
-Trường Đại học Khoa học Tự nhiên. Bài tập lớn môn Học máy, báo cáo giữa kỳ.
+Trường Đại học Khoa học Tự nhiên. Bài tập lớn môn Học máy — Báo cáo cuối kỳ (Nhóm 1: Bài toán Hồi quy).
 Giảng viên hướng dẫn: Cao Văn Chung.
 
 ## 1. Thành viên và phần việc
