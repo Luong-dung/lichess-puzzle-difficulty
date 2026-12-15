@@ -94,10 +94,12 @@ class MLPTests(unittest.TestCase):
                 "mlp_cv_results.csv",
                 "mlp_learning_curve.csv",
                 "mlp_residuals_by_rating.csv",
+                "mlp_residuals_vs_features.csv",
                 "mlp_loss_curve.png",
                 "mlp_tuning_overfit.png",
                 "mlp_learning_curve.png",
                 "mlp_residuals.png",
+                "mlp_residuals_vs_inputs.png",
             ):
                 self.assertTrue(
                     (out / name).exists(), f"Thiếu artifact: {name}"
@@ -155,6 +157,8 @@ class ClassificationTests(unittest.TestCase):
             for name in (
                 "nb_metrics.csv",
                 "nb_summary.json",
+                "rating_binning_analysis.csv",
+                "rating_binning_clustering.png",
                 "nb_confusion_original_3bins.png",
                 "nb_confusion_pca_3bins.png",
             ):

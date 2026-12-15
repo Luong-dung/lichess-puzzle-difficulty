@@ -1,3 +1,4 @@
+# %%
 """Thành viên 1: Logistic Regression trên nhãn khoảng Rating của Thành viên 3.
 
 Nhãn: ngưỡng phân vị học trên train (src.classification.fit_rating_bins), 3 và 4 khoảng.
@@ -138,7 +139,8 @@ def run_logistic(frame, features, out, seed=42, folds=5, n_bins_list=(3, 4)):
     return result
 
 
-def main():
+# %%
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Logistic Regression trên nhãn khoảng Rating.")
     parser.add_argument("--data", default="lichess_db_puzzle.csv")
     parser.add_argument("--cache", default="outputs/features_v2/sample.csv")
@@ -146,11 +148,13 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--output", default="outputs/logistic")
-    args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
+    args, _ = parser.parse_known_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     frame = load_frame(args.data, args.cache, args.sample, args.seed)
-    run_logistic(frame, make_features(frame), args.output, args.seed, args.folds)
+    result = run_logistic(frame, make_features(frame), args.output, args.seed, args.folds)
     print(pd.read_csv(Path(args.output) / "lr_summary.csv").to_string(index=False))
+    return result
 
 
 if __name__ == "__main__":

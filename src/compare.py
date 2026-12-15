@@ -1,3 +1,4 @@
+# %%
 """Gom kết quả của ba thành viên trong outputs/ thành bảng so sánh cuối cùng.
 
 Không huấn luyện lại; chỉ đọc file đã chạy. Thứ tự chạy trước đó (mặc định seed 42, mẫu 20.000):
@@ -98,9 +99,15 @@ def clustering_table(kmeans_dir, gmm_dir):
     if summaries:
         km = json.loads(summaries[-1].read_text(encoding="utf-8"))
         rows.append(dict(method="K-Means", k=km["k"], chosen_by=km.get("chosen_by"),
-                         silhouette_train=km.get("silhouette"), silhouette_validation=None,
-                         ari_validation=None, nmi_validation=None,
-                         eta2_rating_validation=km.get("eta2_rating_validation"), source="Thành viên 2"))
+                         silhouette_train=km.get("silhouette"),
+                         silhouette_validation=km.get("silhouette_validation"),
+                         davies_bouldin_validation=km.get("davies_bouldin_validation"),
+                         calinski_harabasz_validation=km.get("calinski_harabasz_validation"),
+                         ari_validation=km.get("ari_vs_rating_validation"),
+                         nmi_validation=km.get("nmi_vs_rating_validation"),
+                         eta2_rating_validation=km.get("eta2_rating_validation"),
+                         anova_p_validation=km.get("anova_p_validation"),
+                         source="Thành viên 2"))
     else:
         _warn(f"không có kmeans_k*_summary.json trong {kmeans_dir}")
     gmm_path = Path(gmm_dir) / "gmm_summary.json"
@@ -109,9 +116,13 @@ def clustering_table(kmeans_dir, gmm_dir):
         rows.append(dict(method=f"GMM ({gmm['best_covariance_type']})", k=gmm["best_k"], chosen_by="min BIC",
                          silhouette_train=gmm.get("silhouette"),
                          silhouette_validation=gmm.get("silhouette_validation"),
+                         davies_bouldin_validation=gmm.get("davies_bouldin_validation"),
+                         calinski_harabasz_validation=gmm.get("calinski_harabasz_validation"),
                          ari_validation=gmm.get("ari_vs_rating_validation"),
                          nmi_validation=gmm.get("nmi_vs_rating_validation"),
-                         eta2_rating_validation=gmm.get("eta2_rating_validation"), source="Thành viên 3"))
+                         eta2_rating_validation=gmm.get("eta2_rating_validation"),
+                         anova_p_validation=gmm.get("anova_p_validation"),
+                         source="Thành viên 3"))
     else:
         _warn(f"không có {gmm_path}")
     return pd.DataFrame(rows) if rows else None
@@ -187,7 +198,8 @@ def build_comparison(out, linear_dir="outputs/linear", rf_dir="outputs/rf_reduct
     return tables
 
 
-def main():
+# %%
+def main(argv=None):
     parser = argparse.ArgumentParser(description="Gom outputs/ thành bảng so sánh cuối cùng.")
     parser.add_argument("--output", default="outputs/comparison")
     parser.add_argument("--fraction", type=float, default=0.2, help="Tỷ lệ validation cho bảng rút gọn.")
@@ -195,11 +207,13 @@ def main():
                           ("nb", "outputs/classification"), ("logistic", "outputs/logistic"),
                           ("kmeans", "outputs/clustering_v3"), ("gmm", "outputs/clustering")):
         parser.add_argument(f"--{name}-dir", default=default)
-    args = parser.parse_args()
-    sys.stdout.reconfigure(encoding="utf-8")
-    build_comparison(args.output, args.linear_dir, args.rf_dir, args.mlp_dir, args.nb_dir, args.logistic_dir,
-                     args.kmeans_dir, args.gmm_dir, args.fraction)
+    args, _ = parser.parse_known_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    tables = build_comparison(args.output, args.linear_dir, args.rf_dir, args.mlp_dir, args.nb_dir, args.logistic_dir,
+                              args.kmeans_dir, args.gmm_dir, args.fraction)
     print((Path(args.output) / "comparison.md").read_text(encoding="utf-8"))
+    return tables
 
 
 if __name__ == "__main__":

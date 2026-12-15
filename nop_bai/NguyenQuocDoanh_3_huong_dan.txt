@@ -1,0 +1,135 @@
+================================================================================
+HƯỚNG DẪN TẢI DỮ LIỆU, TỔ CHỨC DỮ LIỆU VÀ KỊCH BẢN THỰC NGHIỆM
+BÀI TẬP LỚN MÔN MACHINE LEARNING — NHÓM 3
+Đề tài: Dự đoán độ khó bài tập cờ vua Lichess từ thế cờ (Nhóm bài toán Hồi quy)
+================================================================================
+
+1. THÀNH VIÊN NHÓM 3
+--------------------------------------------------------------------------------
+- Nguyễn Quốc Doanh (24001656) — Trưởng nhóm, Thành viên 1:
+  Tiền xử lý & trích xuất 34 đặc trưng (PuzzleFEN), EDA, PCA & SVD chưa tâm hóa,
+  OLS & Ridge Regression, Logistic Regression, tổng hợp bảng so sánh, ghép báo cáo.
+- Lường Tiến Dũng (24001657) — Thành viên 2:
+  Random Forest (GroupKFold, quy tắc 1-SE, độ quan trọng, phần dư),
+  Random Forest trên PCA & SVD, K-Means, hướng dẫn tái lập.
+- Trần Bảo Ngọc (24001691) — Thành viên 3:
+  Multi-Layer Perceptron (MLP), phân loại khoảng Rating & Naive Bayes,
+  GMM và so sánh với K-Means, slide trình bày.
+
+2. LIÊN KẾT TẢI DỮ LIỆU VÀ MÔ TẢ TẬP DỮ LIỆU
+--------------------------------------------------------------------------------
+- Nguồn chính thức: Lichess Open Database (mục Puzzles)
+  https://database.lichess.org/#puzzles
+- Đường dẫn tải trực tiếp tệp nén Zstandard (.zst, ~300 MB, giấy phép CC0):
+  https://database.lichess.org/lichess_db_puzzle.csv.zst
+- Dữ liệu gốc KHÔNG đính kèm trong gói mã nguồn nộp bài theo đúng quy định.
+- Tập gốc có 6.157.341 dòng (~1,14 GB sau giải nén). Lichess cập nhật dữ liệu
+  định kỳ nên bản tải mới có thể nhiều dòng hơn một chút.
+
+Cách giải nén về tệp `lichess_db_puzzle.csv` tại thư mục gốc của dự án:
+  Cách 1 (dùng công cụ zstd):
+    zstd -d -k lichess_db_puzzle.csv.zst
+  Cách 2 (dùng Python với thư viện zstandard trong requirements.txt):
+    python -c "import zstandard; zstandard.ZstdDecompressor().copy_stream(open('lichess_db_puzzle.csv.zst','rb'), open('lichess_db_puzzle.csv','wb'))"
+
+Nếu lưu tệp CSV ở đường dẫn khác, truyền thêm tham số `--data <DUONG_DAN_CSV>`
+cho từng lệnh bên dưới.
+
+3. CÁCH TỔ CHỨC DỮ LIỆU VÀ CẤU TRÚC THƯ MỤC
+--------------------------------------------------------------------------------
+lichess-puzzle-difficulty/
+├── lichess_db_puzzle.csv          Dữ liệu nguồn sau giải nén (tự tải)
+├── requirements.txt               Danh sách thư viện Python (scikit-learn, jupyter, ...)
+├── README.md                      Tài liệu dự án dạng Markdown
+├── HUONG_DAN_THUC_NGHIEM.txt      Tệp hướng dẫn dạng văn bản thuần (.txt)
+├── notebooks/                     Các Jupyter Notebook chạy ra kết quả & biểu đồ inline
+│   ├── 01_tien_xu_ly_eda_giam_chieu.ipynb
+│   ├── 02_phan_cum_kmeans_gmm.ipynb
+│   ├── 03_hoi_quy_va_phan_du.ipynb
+│   └── 04_phan_loai_va_tong_hop.ipynb
+├── src/                           Mã nguồn Python mô-đun hóa (hỗ trợ cả CLI & Notebook)
+│   ├── data.py                    Đọc chunk 100k, làm sạch 6 bước, chia nhóm theo GameUrl
+│   ├── features.py                Áp dụng nước thiết lập đầu -> PuzzleFEN -> 34 đặc trưng
+│   ├── preprocessing.py           OneHotEncoder(turn) + StandardScaler + PCA/SVD (k=11)
+│   ├── evaluation.py              MAE/RMSE/R², tương quan phần dư vs đầu vào, chỉ số phân cụm
+│   ├── sample_cache.py            Đọc cache outputs/features_v2/sample.csv khi khớp seed/sample
+│   ├── plot_style.py              Cấu hình biểu đồ thống nhất (CLI & inline Jupyter)
+│   ├── prepare.py                 Bước 1: tạo mẫu sạch, thống kê trước & sau chuẩn hóa, splits
+│   ├── eda.py                     Bước 2: EDA, PCA & SVD (6 thành phần, tương quan Rating)
+│   ├── kmeans_analysis.py         Bước 3a: K-Means (k=2..10), Silhouette/DB/CH, eta², ANOVA
+│   ├── clustering_gmm.py          Bước 3b: GMM (k=2..8 x 4 cov), BIC/AIC, đối chiếu K-Means
+│   ├── linear_analysis.py         Bước 4a: OLS & Ridge (3 tỷ lệ x gốc/PCA/SVD) + phần dư vs X
+│   ├── tune_random_forest.py      Bước 4b: Random Forest (GroupKFold 5 fold, 1-SE) + phần dư vs X
+│   ├── rf_reduction.py            Bước 4c: RF trên gốc, PCA, SVD (3 tỷ lệ + quét chiều k)
+│   ├── mlp_analysis.py            Bước 4d: MLP (tuning GroupKFold, 3 tỷ lệ x gốc/PCA/SVD) + phần dư vs X
+│   ├── classification.py          Bước 5a: Đối chiếu phân cụm 1D Rating vs chia khoảng cân bằng, Naive Bayes
+│   ├── logistic_analysis.py       Bước 5b: Logistic Regression (Softmax, chọn C qua GroupKFold)
+│   ├── compare.py                 Bước 6: Tổng hợp bảng so sánh cuối (outputs/comparison/)
+│   └── slide_figures.py           Sinh hình minh họa cho slide thuyết trình
+├── tests/                         Kiểm thử đơn vị (28 unit tests)
+├── docs/                          Ghi chú chi tiết dữ liệu, phân công, kịch bản thuyết trình
+└── outputs/                       Thư mục chứa kết quả thực nghiệm (CSV, JSON, PNG)
+
+4. CÀI ĐẶT MÔI TRƯỜNG
+--------------------------------------------------------------------------------
+Yêu cầu Python 3.10 trở lên. Tại thư mục gốc của dự án:
+  python -m venv .venv
+  .venv\Scripts\activate           (Windows) hoặc source .venv/bin/activate (Linux/macOS)
+  pip install -r requirements.txt
+
+5. CÁC KỊCH BẢN THỰC NGHIỆM
+--------------------------------------------------------------------------------
+Thiết lập dùng chung xuyên suốt toàn bài:
+- Lấy mẫu ngẫu nhiên đều trên toàn bộ 6.157.341 dòng: sample = 20.000, seed = 42.
+- Chống rò rỉ dữ liệu 3 lớp:
+  (1) Chỉ dùng thế cờ PuzzleFEN sau nước thiết lập đầu tiên; loại bỏ lời giải, Themes,
+      Popularity, NbPlays, RatingDeviation.
+  (2) Chia train/validation theo mã ván đấu (GameUrl) bằng GroupShuffleSplit ở 3 tỷ lệ:
+      4:1 (validation 20%), 7:3 (validation 30%), 6:4 (validation 40%); giao mã ván
+      và giao khóa thế cờ bằng 0.
+  (3) Mọi phép biến đổi (OneHotEncoder, StandardScaler, PCA, SVD, ngưỡng chia khoảng
+      Rating, tinh chỉnh siêu tham số qua GroupKFold 5 fold) chỉ fit trên tập train.
+- Số chiều giảm: giữ 1/3 số chiều sau one-hot -> k = (33 + 2) // 3 = 11 trên 35 chiều.
+
+KỊCH BẢN A — CHẠY TỪNG BƯỚC BẰNG DÒNG LỆNH (CLI)
+Chạy tuần tự từ thư mục gốc (Bước 1 tạo sample.csv cache để các bước sau không phải
+quét lại tệp CSV 1,14 GB):
+
+  1. Chuẩn bị mẫu sạch, thống kê trước & sau chuẩn hóa, tạo 3 phép chia:
+     python -m src.prepare --sample 20000 --seed 42 --output outputs/features_v2
+  2. EDA, phân tích PCA và SVD chưa tâm hóa (6 thành phần, tương quan tuyến tính với Rating):
+     python -m src.eda
+  3. Phân cụm K-Means và GMM (định lượng đầu vào & đầu ra Rating):
+     python -m src.kmeans_analysis
+     python -m src.clustering_gmm
+  4. Hồi quy OLS & Ridge + tương quan phần dư với biến đầu vào:
+     python -m src.linear_analysis
+  5. Hồi quy Random Forest (tuning 1-SE) + RF trên gốc/PCA/SVD + phần dư vs đầu vào:
+     python -m src.tune_random_forest
+     python -m src.rf_reduction
+  6. Hồi quy MLP (tuning, đường loss, learning curve, phần dư vs đầu vào):
+     python -m src.mlp_analysis
+  7. Chuyển bài toán phân loại (đối chiếu phân cụm 1D & chia 3–4 khoảng cân bằng),
+     huấn luyện Naive Bayes và Logistic Regression trên gốc & PCA k=11:
+     python -m src.classification
+     python -m src.logistic_analysis
+  8. Tổng hợp bảng so sánh cuối cùng vào outputs/comparison/comparison.md:
+     python -m src.compare
+  9. Chạy bộ kiểm thử đơn vị (28 test):
+     python -m unittest discover -s tests -v
+
+KỊCH BẢN B — CHẠY TRỰC TIẾP THEO KIỂU JUPYTER NOTEBOOK
+Mọi file trong `src/` đều tương thích Notebook (tự nhận diện backend matplotlib inline,
+dùng `parse_known_args`, có điểm ngắt cell `# %%`). Có thể mở trực tiếp 4 notebook
+đã chạy sẵn kết quả trong thư mục `notebooks/`:
+  jupyter notebook notebooks/
+Hoặc chạy lại toàn bộ notebook tự động từ dòng lệnh (trong môi trường .venv đã cài nbconvert):
+  python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/01_tien_xu_ly_eda_giam_chieu.ipynb
+  python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/02_phan_cum_kmeans_gmm.ipynb
+  python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/03_hoi_quy_va_phan_du.ipynb
+  python -m nbconvert --to notebook --execute --inplace --ExecutePreprocessor.timeout=1800 notebooks/04_phan_loai_va_tong_hop.ipynb
+
+KỊCH BẢN C — THỬ NGHIỆM NHANH TRÊN MẪU NHỎ HOẶC THAY ĐỔI SEED
+Có thể truyền `--sample 5000 --seed 123` (lúc đó `sample_cache` sẽ tự bỏ qua cache
+của `sample=20000, seed=42` và lấy mẫu mới từ `lichess_db_puzzle.csv`).
+================================================================================

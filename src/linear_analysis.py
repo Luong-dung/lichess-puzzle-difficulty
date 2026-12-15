@@ -1,3 +1,4 @@
+# %%
 """Member 1: OLS vs Ridge, alpha tuned by GroupKFold on train; overfit and residual analysis."""
 import argparse
 import json
@@ -7,12 +8,13 @@ import pandas as pd
 from sklearn.dummy import DummyRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import GridSearchCV, GroupKFold
-from .data import load_sample, split_groups
-from .evaluation import regression_metrics
+from .data import split_groups
+from .evaluation import regression_metrics, residual_vs_inputs_analysis
 from .features import make_features
 from .models.linear import ALPHAS, build_model
 from .preprocessing import build_regressor, clean_names
 from .plot_style import plt, save, SERIES, SEQUENTIAL, MUTED, TEXT
+from .sample_cache import load_frame
 
 ALPHA_PARAMETER = "regressor__model__alpha"
 
@@ -147,8 +149,15 @@ def run_linear(frame, features, out, seed=42, folds=5, detail_fraction=0.2):
     alpha = float(search.best_params_[ALPHA_PARAMETER])
     plot_learning_curve(numeric, X, y, frame, train, valid, alpha, seed, out)
     model = search.best_estimator_
-    residuals = plot_residuals(y.iloc[valid], model.predict(X.iloc[valid]), out)
+    val_pred = model.predict(X.iloc[valid])
+    residuals = plot_residuals(y.iloc[valid], val_pred, out)
     residuals.to_csv(out / "ridge_residuals_by_rating.csv", index=False)
+    res_vs_in = residual_vs_inputs_analysis(
+        X.iloc[valid], y.iloc[valid], val_pred,
+        out / "ridge_residuals_vs_features.csv",
+        out / "ridge_residuals_vs_inputs.png",
+        "Ridge",
+    )
     coefficients = plot_coefficients(model, out)
     coefficients.to_csv(out / "ridge_coefficients.csv", header=["rating_per_std"])
 
@@ -159,6 +168,7 @@ def run_linear(frame, features, out, seed=42, folds=5, detail_fraction=0.2):
     pivot.round(4).to_csv(out / "linear_summary.csv")
     summary = dict(seed=seed, folds=folds, best_alpha=best_alphas,
                    detail=dict(validation_fraction=detail_fraction, representation="original", alpha=alpha),
+                   top_residual_input_corr=res_vs_in.head(5).round(4).to_dict("records"),
                    validation=pivot.reset_index().query("model == 'ridge_tuned'")[
                        ["validation_fraction", "representation", "rmse_train", "rmse_validation",
                         "mae_validation", "r2_validation", "rmse_gap"]].round(4).to_dict("records"))
@@ -166,17 +176,20 @@ def run_linear(frame, features, out, seed=42, folds=5, detail_fraction=0.2):
     return summary
 
 
-def main():
+# %%
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="lichess_db_puzzle.csv")
+    parser.add_argument("--cache", default="outputs/features_v2/sample.csv")
     parser.add_argument("--sample", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--folds", type=int, default=5)
     parser.add_argument("--output", default="outputs/linear")
-    args = parser.parse_args()
-    frame = load_sample(args.data, args.sample, args.seed)
+    args, _ = parser.parse_known_args(argv)
+    frame = load_frame(args.data, args.cache, args.sample, args.seed)
     summary = run_linear(frame, make_features(frame), Path(args.output), args.seed, args.folds)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return summary
 
 
 if __name__ == "__main__":

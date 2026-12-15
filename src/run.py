@@ -1,3 +1,4 @@
+# %%
 """Run baseline experiments, with preprocessing fitted only on training data."""
 import argparse
 from pathlib import Path
@@ -12,14 +13,15 @@ from .evaluation import regression_metrics
 from .models import MODELS
 
 
-def main():
+# %%
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="lichess_db_puzzle.csv")
     parser.add_argument("--sample", type=int, default=20000)
     parser.add_argument("--models", nargs="+", choices=list(MODELS), default=list(MODELS))
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", default="outputs/metrics.csv")
-    args = parser.parse_args()
+    args, _ = parser.parse_known_args(argv)
     frame = load_sample(args.data, args.sample, args.seed)
     X, y = make_features(frame), frame["Rating"]
     numeric = X.select_dtypes(include="number").columns.tolist()

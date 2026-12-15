@@ -1,14 +1,17 @@
-"""Member 1: exploratory analysis and PCA; PCA is fitted on the training split only."""
+# %%
+"""Member 1: exploratory analysis, PCA and uncentered SVD; fitted on training split only."""
 import argparse
 import json
 from pathlib import Path
 import numpy as np
 import pandas as pd
+from scipy import stats
 from sklearn.decomposition import PCA, TruncatedSVD
-from .data import load_sample, split_groups
+from .data import split_groups
 from .features import make_features
 from .preprocessing import build_preprocess, clean_names, reduced_dimensions
 from .plot_style import plt, save, SERIES, SEQUENTIAL, DIVERGING, MUTED, TEXT
+from .sample_cache import load_frame
 
 
 def plot_rating(frame, features, out):
@@ -153,8 +156,98 @@ def plot_pca_svd_projection(pca, z_valid, svd_scores, rating, out):
         ax.grid(False)
     figure.colorbar(image, ax=axes, shrink=0.8, label="Rating trung bình trong ô")
     figure.suptitle("Tập validation trên hai thành phần đầu (ô có ≥3 bài)", color=TEXT, fontsize=11)
-    figure.savefig(out / "pca_vs_svd_projection.png", dpi=150)
-    plt.close(figure)
+    save(figure, out / "pca_vs_svd_projection.png", tight=False)
+
+
+def _plot_pairwise_components(projected, rating, prefix, n_components, title, path):
+    """Plot lower-triangle pairwise hexbins for n_components (4-6 components)."""
+    pairs = min(n_components, projected.shape[1])
+    figure, axes = plt.subplots(pairs - 1, pairs - 1, figsize=(11, 9.5), squeeze=False)
+    image = None
+    for row in range(1, pairs):
+        for column in range(pairs - 1):
+            ax = axes[row - 1, column]
+            if column >= row:
+                ax.set_visible(False)
+                continue
+            image = ax.hexbin(projected[:, column], projected[:, row], C=rating, gridsize=24,
+                              reduce_C_function=np.mean, cmap=SEQUENTIAL, mincnt=3, linewidths=0)
+            ax.set_xlabel(f"{prefix}{column + 1}", fontsize=8) if row == pairs - 1 else ax.set_xticklabels([])
+            ax.set_ylabel(f"{prefix}{row + 1}", fontsize=8) if column == 0 else ax.set_yticklabels([])
+            ax.tick_params(labelsize=7)
+            ax.grid(False)
+    if image is not None:
+        figure.colorbar(image, ax=axes, shrink=0.55, label="Rating trung bình trong ô")
+    figure.suptitle(title, color=TEXT, fontsize=11)
+    save(figure, path, tight=False)
+
+
+def _component_stats_and_rating_relation(scores_train, scores_valid, y_valid, var_ratios, prefix, n_show, out):
+    """Summarize statistical parameters of components and plot linear relation with Rating."""
+    n_comp = min(n_show, scores_train.shape[1])
+    stats_rows = []
+    corr_rows = []
+    cum = np.cumsum(var_ratios)
+    y_arr = np.asarray(y_valid, float)
+    for i in range(n_comp):
+        col = scores_train[:, i]
+        vcol = scores_valid[:, i]
+        s = pd.Series(col)
+        stats_rows.append(dict(
+            component=f"{prefix}{i + 1}",
+            explained_variance_ratio=float(var_ratios[i]),
+            cumulative_variance=float(cum[i]),
+            mean_train=float(s.mean()),
+            std_train=float(s.std()),
+            min_train=float(s.min()),
+            q25_train=float(s.quantile(0.25)),
+            median_train=float(s.median()),
+            q75_train=float(s.quantile(0.75)),
+            max_train=float(s.max()),
+            skew_train=float(stats.skew(col)),
+        ))
+        pr, pp = stats.pearsonr(vcol, y_arr) if np.std(vcol) > 1e-12 else (0.0, 1.0)
+        sr, sp = stats.spearmanr(vcol, y_arr) if np.std(vcol) > 1e-12 else (0.0, 1.0)
+        corr_rows.append(dict(
+            method=prefix,
+            component=f"{prefix}{i + 1}",
+            explained_variance_ratio=float(var_ratios[i]),
+            pearson_r_val=0.0 if np.isnan(pr) else float(pr),
+            pearson_p_val=1.0 if np.isnan(pp) else float(pp),
+            r2_linear_val=0.0 if np.isnan(pr) else float(pr ** 2),
+            spearman_rho_val=0.0 if np.isnan(sr) else float(sr),
+            spearman_p_val=1.0 if np.isnan(sp) else float(sp),
+        ))
+    stats_df = pd.DataFrame(stats_rows)
+    corr_df = pd.DataFrame(corr_rows)
+
+    cols = 3
+    rows_n = max(1, int(np.ceil(n_comp / cols)))
+    figure, axes = plt.subplots(rows_n, cols, figsize=(12.5, 3.6 * rows_n), sharey=True)
+    axes_flat = list(np.atleast_1d(axes).flat)
+    for i, ax in enumerate(axes_flat[:n_comp]):
+        x_val = scores_valid[:, i]
+        row = corr_df.iloc[i]
+        lo, hi = np.quantile(x_val, 0.01), np.quantile(x_val, 0.99)
+        ax.hexbin(np.clip(x_val, lo, hi), y_arr, gridsize=26, cmap=SEQUENTIAL, mincnt=1, bins="log", linewidths=0)
+        if np.std(x_val) > 1e-12:
+            slope, intercept = np.polyfit(x_val, y_arr, 1)
+            xs = np.linspace(lo, hi, 50)
+            ax.plot(xs, slope * xs + intercept, color=SERIES[1], linewidth=1.8, label="Hồi quy tuyến tính")
+        ax.set_title(
+            f"{prefix}{i + 1} (var={row['explained_variance_ratio']:.1%})\n"
+            f"Pearson r={row['pearson_r_val']:+.3f}, Spearman ρ={row['spearman_rho_val']:+.3f}",
+            fontsize=9,
+        )
+        ax.set_xlabel(f"{prefix}{i + 1}")
+    for ax in axes_flat[:rows_n * cols:cols]:
+        ax.set_ylabel("Rating (validation)")
+    for ax in axes_flat[n_comp:]:
+        ax.set_visible(False)
+    figure.suptitle(f"{prefix}: quan hệ tuyến tính của {n_comp} thành phần đầu với Rating (validation)",
+                    color=TEXT, fontsize=11)
+    save(figure, out / f"{prefix.lower()}_rating_linear_relation.png")
+    return stats_df, corr_df
 
 
 def run_pca(frame, features, numeric, out, seed, fraction):
@@ -200,29 +293,42 @@ def run_pca(frame, features, numeric, out, seed, fraction):
     ax.set_title(f"Hệ số tải của {shown} thành phần chính đầu tiên")
     save(figure, out / "pca_loadings.png")
 
-    pairs = min(4, len(ratio))
-    projected = pca.transform(z_valid)[:, :pairs]
+    # Mục 1.2: trực quan hóa từng cặp 02 thành phần cho 6 thành phần đầu (cả PCA và SVD)
     rating = frame["Rating"].iloc[valid].to_numpy()
-    figure, axes = plt.subplots(pairs - 1, pairs - 1, figsize=(9, 8), squeeze=False)
-    image = None
-    for row in range(1, pairs):
-        for column in range(pairs - 1):
-            ax = axes[row - 1, column]
-            if column >= row:
-                ax.set_visible(False)
-                continue
-            image = ax.hexbin(projected[:, column], projected[:, row], C=rating, gridsize=30,
-                              reduce_C_function=np.mean, cmap=SEQUENTIAL, mincnt=3, linewidths=0)
-            ax.set_xlabel(f"PC{column+1}") if row == pairs - 1 else ax.set_xticklabels([])
-            ax.set_ylabel(f"PC{row+1}") if column == 0 else ax.set_yticklabels([])
-            ax.grid(False)
-    if image is not None:
-        figure.colorbar(image, ax=axes, shrink=0.6, label="Rating trung bình trong ô")
-    figure.suptitle(f"Tập validation chiếu lên PC1–PC{pairs} (ô có ≥3 bài)", color=TEXT, fontsize=11)
-    figure.savefig(out / "pca_components_by_rating.png", dpi=150)
-    plt.close(figure)
+    n_pair_components = min(6, len(ratio))
+    _plot_pairwise_components(
+        pca.transform(z_valid), rating, "PC", n_pair_components,
+        f"PCA: tập validation chiếu lên từng cặp PC1–PC{n_pair_components} (ô có ≥3 bài)",
+        out / "pca_components_by_rating.png",
+    )
+
+    # SVD chưa tâm hóa (fit trên z_uncentered_train) để phân tích thống kê & cặp SV1–SV6
+    scaler_uc = build_preprocess(numeric, center=False).fit(features.iloc[train])
+    zu_train, zu_valid = scaler_uc.transform(features.iloc[train]), scaler_uc.transform(features.iloc[valid])
+    svd_uc = TruncatedSVD(n_components=min(6, zu_train.shape[1] - 1), random_state=seed).fit(zu_train)
+    svd_uc_train = svd_uc.transform(zu_train)
+    svd_uc_valid = svd_uc.transform(zu_valid)
+    _plot_pairwise_components(
+        svd_uc_valid, rating, "SV", n_pair_components,
+        f"SVD chưa tâm hóa: tập validation chiếu lên từng cặp SV1–SV{n_pair_components} (ô có ≥3 bài)",
+        out / "svd_components_by_rating.png",
+    )
 
     train_scores = pca.transform(z_train)
+    valid_scores = pca.transform(z_valid)
+    pca_stats, pca_corr = _component_stats_and_rating_relation(
+        train_scores, valid_scores, rating, ratio, "PC", n_pair_components, out
+    )
+    pca_stats.to_csv(out / "pca_components_summary.csv", index=False)
+
+    # Lưu ý: svd_uc.explained_variance_ratio_ có tổng phương sai dựa trên dữ liệu đã chia độ lệch chuẩn chưa tâm hóa
+    svd_var_ratios = (svd_uc_train.var(axis=0) / zu_train.var(axis=0).sum())
+    svd_stats, svd_corr = _component_stats_and_rating_relation(
+        svd_uc_train, svd_uc_valid, rating, svd_var_ratios, "SV", n_pair_components, out
+    )
+    svd_stats.to_csv(out / "svd_components_summary.csv", index=False)
+    pd.concat([pca_corr, svd_corr], ignore_index=True).to_csv(out / "components_rating_correlation.csv", index=False)
+
     rating_corr = [float(pd.Series(train_scores[:, i]).corr(
         pd.Series(frame["Rating"].iloc[train].to_numpy()), method="spearman")) for i in range(len(ratio))]
     table = pd.DataFrame({"component": [f"PC{i}" for i in positions], "explained_variance_ratio": ratio,
@@ -260,17 +366,20 @@ def run_eda(frame, features, out, seed=42, fraction=0.2):
     return summary
 
 
-def main():
+# %%
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", default="lichess_db_puzzle.csv")
+    parser.add_argument("--cache", default="outputs/features_v2/sample.csv")
     parser.add_argument("--sample", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--validation-fraction", type=float, default=0.2)
     parser.add_argument("--output", default="outputs/eda")
-    args = parser.parse_args()
-    frame = load_sample(args.data, args.sample, args.seed)
+    args, _ = parser.parse_known_args(argv)
+    frame = load_frame(args.data, args.cache, args.sample, args.seed)
     summary = run_eda(frame, make_features(frame), Path(args.output), args.seed, args.validation_fraction)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return summary
 
 
 if __name__ == "__main__":

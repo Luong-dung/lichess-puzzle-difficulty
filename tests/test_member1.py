@@ -28,11 +28,17 @@ class MemberOneTests(unittest.TestCase):
             pca = eda["pca"]
             self.assertGreaterEqual(pca["pca_validation_unexplained_at_k"], 0)
             self.assertLessEqual(pca["pca_validation_unexplained_at_k"], 1)
-            for name in ("pca_explained_variance.png", "pca_components_by_rating.png", "correlation_heatmap.png",
-                         "pca_vs_svd_variance.png", "pca_vs_svd_projection.png", "pca_vs_svd.csv"):
-                self.assertTrue((Path(folder)/"eda"/name).exists())
-            for name in ("ridge_residuals.png", "ridge_tuning_curve.png", "ridge_learning_curve.png"):
-                self.assertTrue((Path(folder)/"linear"/name).exists())
+            for name in ("pca_explained_variance.png", "pca_components_by_rating.png",
+                         "svd_components_by_rating.png", "pc_rating_linear_relation.png",
+                         "sv_rating_linear_relation.png", "pca_components_summary.csv",
+                         "svd_components_summary.csv", "components_rating_correlation.csv",
+                         "correlation_heatmap.png", "pca_vs_svd_variance.png",
+                         "pca_vs_svd_projection.png", "pca_vs_svd.csv"):
+                self.assertTrue((Path(folder)/"eda"/name).exists(), name)
+            for name in ("ridge_residuals.png", "ridge_residuals_vs_inputs.png",
+                         "ridge_residuals_vs_features.csv", "ridge_tuning_curve.png",
+                         "ridge_learning_curve.png"):
+                self.assertTrue((Path(folder)/"linear"/name).exists(), name)
             json.loads((Path(folder)/"linear"/"linear_summary.json").read_text(encoding="utf-8"))
 
 

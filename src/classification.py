@@ -1,4 +1,5 @@
-"""Chia khoảng điểm Rating theo phân vị và phân loại bằng Gaussian Naive Bayes.
+# %%
+"""Chia khoảng điểm Rating theo phân vị kết hợp đối chiếu phân cụm đầu ra và phân loại bằng Gaussian Naive Bayes.
 Cung cấp các hàm xử lý nhãn dùng chung cho cả Naive Bayes và Logistic Regression
 """
 import argparse
@@ -8,15 +9,18 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
+from sklearn.mixture import GaussianMixture
 from sklearn.pipeline import Pipeline
 
-from .data import load_sample, split_groups
+from .data import split_groups
 from .features import make_features
 from .models.naive_bayes import build_model as build_nb_model
 from .preprocessing import build_preprocess, reduced_dimensions
-from .plot_style import plt, save
+from .plot_style import MUTED, SERIES, TEXT, plt, save
+from .sample_cache import load_frame
 
 # Tính threshold từ tập train và gán nhãn cho y_train
 def fit_rating_bins(y_train, n_bins=3):
@@ -172,9 +176,89 @@ def run_classification(frame, features, out, build_fn, model_name, prefix, seed=
     return summary
 
 
+def analyze_output_clustering_and_bins(y_train, n_bins_list=(3, 4), seed=42, out=None):
+    """Mục 1.4(c): đối chiếu phân cụm 1D trên đầu ra Rating (K-Means, GMM) với chia khoảng cân bằng số lượng mẫu."""
+    y_arr = np.asarray(y_train, float).reshape(-1, 1)
+    y_series = pd.Series(y_arr.ravel())
+    rows = []
+
+    figure, axes = plt.subplots(1, len(n_bins_list), figsize=(6.2 * len(n_bins_list), 3.8), sharey=True)
+    axes_list = list(np.atleast_1d(axes).flat)
+
+    for ax, n_bins in zip(axes_list, n_bins_list):
+        if y_series.nunique() < n_bins:
+            continue
+        # 1. Phân vị cân bằng số mẫu
+        q_thresh, q_labels = fit_rating_bins(y_series, n_bins)
+        q_counts = q_labels.value_counts().sort_index().tolist()
+
+        # 2. K-Means 1D trên Rating train
+        km = KMeans(n_clusters=n_bins, n_init=10, random_state=seed).fit(y_arr)
+        km_centers = np.sort(km.cluster_centers_.ravel())
+        km_thresh = [float((km_centers[i] + km_centers[i + 1]) / 2.0) for i in range(n_bins - 1)]
+        km_counts = apply_rating_bins(y_series, km_thresh).value_counts().reindex(range(n_bins), fill_value=0).tolist()
+
+        # 3. GMM 1D trên Rating train
+        gmm = GaussianMixture(n_components=n_bins, n_init=5, random_state=seed).fit(y_arr)
+        gmm_centers = np.sort(gmm.means_.ravel())
+        gmm_thresh = [float((gmm_centers[i] + gmm_centers[i + 1]) / 2.0) for i in range(n_bins - 1)]
+        gmm_counts = apply_rating_bins(y_series, gmm_thresh).value_counts().reindex(range(n_bins), fill_value=0).tolist()
+
+        for method, thresh, counts in (
+            ("quantile_balanced", q_thresh, q_counts),
+            ("kmeans_1d", km_thresh, km_counts),
+            ("gmm_1d", gmm_thresh, gmm_counts),
+        ):
+            total = max(1, sum(counts))
+            shares = [round(c / total, 4) for c in counts]
+            rows.append(dict(
+                n_bins=n_bins,
+                method=method,
+                thresholds=json.dumps([round(t, 2) for t in thresh]),
+                counts=json.dumps(counts),
+                shares=json.dumps(shares),
+                min_to_max_ratio=round(min(counts) / max(1, max(counts)), 4),
+            ))
+
+        ax.hist(y_arr.ravel(), bins=40, color=SERIES[0], alpha=0.45, edgecolor="white", linewidth=0.4)
+        for idx_t, t in enumerate(q_thresh):
+            ax.axvline(t, color=SERIES[1], linewidth=1.8, linestyle="-",
+                       label="Ngưỡng cân bằng mẫu (chọn)" if idx_t == 0 else None)
+        for idx_t, t in enumerate(km_thresh):
+            ax.axvline(t, color=TEXT, linewidth=1.3, linestyle="--",
+                       label="Ranh giới K-Means 1D" if idx_t == 0 else None)
+        for idx_t, t in enumerate(gmm_thresh):
+            ax.axvline(t, color=SERIES[2], linewidth=1.3, linestyle=":",
+                       label="Ranh giới GMM 1D" if idx_t == 0 else None)
+        ax.set(xlabel="Rating (train)", title=f"Chia {n_bins} khoảng Rating")
+        ax.legend(loc="upper right", fontsize=7)
+
+    axes_list[0].set_ylabel("Số bài")
+    figure.suptitle("Đối chiếu phân cụm 1D đầu ra và ngưỡng chia khoảng cân bằng mẫu (train 80%)", color=TEXT, fontsize=11)
+    df = pd.DataFrame(rows)
+    if out is not None:
+        out = Path(out)
+        df.to_csv(out / "rating_binning_analysis.csv", index=False)
+        save(figure, out / "rating_binning_clustering.png")
+    else:
+        plt.close(figure)
+    return df
+
+
 # Naive Bayes
 def run_classification_nb(frame, features, out, seed=42, n_bins_list=(3, 4)):
-    return run_classification(frame, features, out, build_nb_model, "naive_bayes", "nb", seed, n_bins_list)
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    train_20, _ = split_groups(frame, 0.2, seed)
+    binning_df = analyze_output_clustering_and_bins(
+        frame["Rating"].iloc[train_20], n_bins_list=n_bins_list, seed=seed, out=out
+    )
+    summary = run_classification(frame, features, out, build_nb_model, "naive_bayes", "nb", seed, n_bins_list)
+    summary["rating_binning_comparison"] = binning_df.to_dict("records")
+    (out / "nb_summary.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    return summary
 
 
 # Logistic Regression
@@ -183,20 +267,22 @@ def run_classification_logistic(frame, features, out, seed=42, n_bins_list=(3, 4
     return run_classification(frame, features, out, build_lr_model, "logistic_regression", "lr", seed, n_bins_list)
 
 
-def main():
+# %%
+def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         description="Phân loại độ khó bài cờ vua bằng Naive Bayes."
     )
     parser.add_argument("--data", default="lichess_db_puzzle.csv")
+    parser.add_argument("--cache", default="outputs/features_v2/sample.csv")
     parser.add_argument("--sample", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", default="outputs/classification")
     parser.add_argument("--model", choices=["nb", "logistic", "both"], default="nb")
-    args = parser.parse_args()
+    args, _ = parser.parse_known_args(argv)
 
-    frame = load_sample(args.data, args.sample, args.seed)
+    frame = load_frame(args.data, args.cache, args.sample, args.seed)
     features = make_features(frame)
     summary = {}
     if args.model in ("nb", "both"):
@@ -204,6 +290,7 @@ def main():
     if args.model in ("logistic", "both"):
         summary["logistic"] = run_classification_logistic(frame, features, Path(args.output), seed=args.seed)
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return summary
 
 
 if __name__ == "__main__":

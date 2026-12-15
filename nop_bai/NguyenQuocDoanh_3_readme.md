@@ -54,6 +54,12 @@ lichess-puzzle-difficulty/
 ├── lichess_db_puzzle.csv      Dữ liệu gốc (tự tải, không kèm theo)
 ├── requirements.txt
 ├── README.md
+├── HUONG_DAN_THUC_NGHIEM.txt  File text hướng dẫn tải dữ liệu & kịch bản thực nghiệm
+├── notebooks/                 4 Jupyter Notebook chạy sẵn kết quả & biểu đồ inline
+│   ├── 01_tien_xu_ly_eda_giam_chieu.ipynb
+│   ├── 02_phan_cum_kmeans_gmm.ipynb
+│   ├── 03_hoi_quy_va_phan_du.ipynb
+│   └── 04_phan_loai_va_tong_hop.ipynb
 ├── docs/                      Ghi chú kết quả của từng thành viên
 │   ├── DU_LIEU.md             Mô tả tiền xử lý và 34 đặc trưng
 │   ├── PHAN_CONG.md           Phân công và lịch làm việc
@@ -111,6 +117,7 @@ nên không phải quét lại tệp CSV 1,1 GB.
 | 12 | `python -m src.slide_figures` | Vẽ lại hình cho slide (nhãn tiếng Việt) | `outputs/slides/` | ~1 phút |
 
 Mặc định mọi script dùng `--sample 20000 --seed 42`, nên không cần truyền lại tham số.
+Mọi module trong `src/` đều hỗ trợ chạy theo kiểu Notebook (tự nhận diện backend matplotlib inline trong Jupyter, dùng `parse_known_args`, có điểm ngắt cell `# %%`). Bộ 4 notebook đã thực thi sẵn kết quả và biểu đồ nằm trong thư mục `notebooks/`.
 Bảng so sánh tổng hợp nằm ở `outputs/comparison/comparison.md`.
 
 Chạy kiểm thử:

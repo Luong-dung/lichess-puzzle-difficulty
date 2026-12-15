@@ -1,3 +1,4 @@
+# %%
 """Compare Ridge and a mean baseline on a saved, validated sample."""
 import argparse
 from pathlib import Path
@@ -12,12 +13,13 @@ from .data import split_groups
 from .evaluation import regression_metrics
 
 
-def main():
+# %%
+def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--sample", default="outputs/features_v2/sample.csv")
     parser.add_argument("--output", default="outputs/features_v2/baseline_review.md")
     parser.add_argument("--seed", type=int, default=42)
-    args = parser.parse_args()
+    args, _ = parser.parse_known_args(argv)
     frame = pd.read_csv(args.sample, dtype={"game_id": "string"})
     X, y = make_features(frame), frame["Rating"]
     train, valid = split_groups(frame, .2, args.seed)

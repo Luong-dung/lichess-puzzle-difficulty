@@ -1,6 +1,23 @@
-"""Shared matplotlib style: recessive axes, fixed series order, one-hue and diverging maps."""
+"""Shared matplotlib style: recessive axes, fixed series order, one-hue and diverging maps.
+
+Supports both headless CLI script execution (Agg backend, closes figures) and
+interactive Jupyter/IPython notebook execution (renders figures inline).
+"""
 import matplotlib
-matplotlib.use("Agg")
+
+
+def _in_notebook():
+    try:
+        from IPython import get_ipython
+        shell = get_ipython()
+        return shell is not None and shell.__class__.__name__ == "ZMQInteractiveShell"
+    except Exception:
+        return False
+
+
+if not _in_notebook():
+    matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
@@ -21,7 +38,16 @@ plt.rcParams.update({
     "legend.fontsize": 8, "lines.linewidth": 2, "font.family": "DejaVu Sans"})
 
 
-def save(figure, path):
-    figure.tight_layout()
+def save(figure, path, show=None, tight=True):
+    """Save figure to path and display inline when running inside a Jupyter notebook."""
+    if tight:
+        figure.tight_layout()
     figure.savefig(path, dpi=150)
+    should_show = _in_notebook() if show is None else show
+    if should_show:
+        try:
+            from IPython.display import display
+            display(figure)
+        except Exception:
+            plt.show()
     plt.close(figure)

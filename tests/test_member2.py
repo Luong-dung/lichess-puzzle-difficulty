@@ -37,7 +37,9 @@ class MemberTwoTests(unittest.TestCase):
             best = json.loads((root/"rf"/"best.json").read_text(encoding="utf-8"))
             self.assertIn("selection", best)
             self.assertEqual(best["n_features"], 34)
-            for name in ("cv_results.csv", "learning_curve.png", "residuals.png", "feature_importance.png"):
+            for name in ("cv_results.csv", "learning_curve.png", "residuals.png",
+                         "rf_residuals_vs_inputs.png", "rf_residuals_vs_features.csv",
+                         "feature_importance.png"):
                 self.assertTrue((root/"rf"/name).exists(), name)
             run(rf_reduction, *common, "--params", str(root/"rf"/"best.json"), "--output", str(root/"red"))
             summary = json.loads((root/"red"/"summary.json").read_text(encoding="utf-8"))

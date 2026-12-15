@@ -1,3 +1,4 @@
+# %%
 """Member 3: Phân cụm thế cờ bằng Gaussian Mixture Models (GMM)."""
 import argparse
 import json
@@ -16,10 +17,12 @@ from sklearn.metrics import (
 from sklearn.mixture import GaussianMixture
 
 from .classification import apply_rating_bins, fit_rating_bins
-from .data import load_sample, split_groups
+from .data import split_groups
+from .evaluation import clustering_quantitative_metrics
 from .features import make_features
 from .preprocessing import build_preprocess
 from .plot_style import MUTED, SERIES, TEXT, plt, save
+from .sample_cache import load_frame
 
 #  Tuning GMM
 def tune_gmm(
@@ -254,12 +257,26 @@ def run_gmm(frame, features, out, seed=42, n_bins=3, k_range=range(2, 9), covari
     pca_2d = pca2.transform(X_scaled)
     plot_gmm_clusters(pca_2d[train_idx], cluster_labels[train_idx], y.iloc[train_idx].to_numpy(), out)
 
-    # Chia khoảng Rating và tính chỉ số Silhouette
+    # Trực quan hóa cụm GMM trên tập validation (Mục 1.3)
+    figure_val, ax_val = plt.subplots(figsize=(7, 5))
+    cmap_val = matplotlib.colormaps["tab10"] if hasattr(matplotlib, "colormaps") else plt.cm.get_cmap("tab10")
+    for c in range(best_k):
+        mask = cluster_labels[valid_idx] == c
+        if mask.any():
+            ax_val.scatter(pca_2d[valid_idx][mask, 0], pca_2d[valid_idx][mask, 1],
+                           s=10, alpha=0.6, color=cmap_val(c), label=f"Cụm {c}", linewidths=0)
+    ax_val.set(xlabel="PC1", ylabel="PC2", title=f"GMM - {best_k} cụm trên không gian PC1-PC2 (validation)")
+    ax_val.legend(loc="upper right", markerscale=2)
+    save(figure_val, out / "gmm_clusters_pc_validation.png")
+
+    # Chia khoảng Rating và tính chỉ số Silhouette, DB, CH, ANOVA, Kruskal
     thresholds, _ = fit_rating_bins(y.iloc[train_idx], n_bins)
     rating_bins_all = apply_rating_bins(y, thresholds).to_numpy()
 
     sil_train = _safe_silhouette(Z_train, cluster_labels[train_idx], seed)
     sil_valid = _safe_silhouette(Z_valid, cluster_labels[valid_idx], seed)
+    q_gmm_train = clustering_quantitative_metrics(Z_train, cluster_labels[train_idx], y.iloc[train_idx], seed=seed)
+    q_gmm_valid = clustering_quantitative_metrics(Z_valid, cluster_labels[valid_idx], y.iloc[valid_idx], seed=seed)
 
     split_col = np.full(len(frame), "train", dtype=object)
     split_col[valid_idx] = "validation"
@@ -278,8 +295,16 @@ def run_gmm(frame, features, out, seed=42, n_bins=3, k_range=range(2, 9), covari
         for split, idx in (("validation", valid_idx), ("train", train_idx)):
             part = compare_with_kmeans(X_scaled[idx], cluster_labels[idx], kmeans_arr[idx], rating_bins_all[idx], seed)
             if split == "validation":
-                eta2["kmeans"] = rating_eta2(y.iloc[idx], kmeans_arr[idx])
-                part = pd.concat([part, pd.DataFrame([dict(metric="eta² Rating", gmm=eta2["gmm"], kmeans=eta2["kmeans"])])], ignore_index=True)
+                q_km_valid = clustering_quantitative_metrics(X_scaled[idx], kmeans_arr[idx], y.iloc[idx], seed=seed)
+                eta2["kmeans"] = q_km_valid["eta2_rating"]
+                extra_rows = [
+                    dict(metric="Davies-Bouldin (thấp hơn tốt hơn)", gmm=q_gmm_valid["davies_bouldin"], kmeans=q_km_valid["davies_bouldin"]),
+                    dict(metric="Calinski-Harabasz (cao hơn tốt hơn)", gmm=q_gmm_valid["calinski_harabasz"], kmeans=q_km_valid["calinski_harabasz"]),
+                    dict(metric="eta² Rating", gmm=eta2["gmm"], kmeans=eta2["kmeans"]),
+                    dict(metric="ANOVA F (Rating theo cụm)", gmm=q_gmm_valid["anova_f"], kmeans=q_km_valid["anova_f"]),
+                    dict(metric="ANOVA p-value", gmm=q_gmm_valid["anova_p"], kmeans=q_km_valid["anova_p"]),
+                ]
+                part = pd.concat([part, pd.DataFrame(extra_rows)], ignore_index=True)
             part.insert(0, "split", split)
             parts.append(part)
         compare_df = pd.concat(parts, ignore_index=True)
@@ -295,9 +320,17 @@ def run_gmm(frame, features, out, seed=42, n_bins=3, k_range=range(2, 9), covari
         fit_on="train",
         silhouette=None if np.isnan(sil_train) else round(sil_train, 4),
         silhouette_validation=None if np.isnan(sil_valid) else round(sil_valid, 4),
+        davies_bouldin_train=q_gmm_train["davies_bouldin"],
+        davies_bouldin_validation=q_gmm_valid["davies_bouldin"],
+        calinski_harabasz_train=q_gmm_train["calinski_harabasz"],
+        calinski_harabasz_validation=q_gmm_valid["calinski_harabasz"],
         ari_vs_rating_validation=round(float(adjusted_rand_score(rating_bins_all[valid_idx], cluster_labels[valid_idx])), 4),
         nmi_vs_rating_validation=round(float(normalized_mutual_info_score(rating_bins_all[valid_idx], cluster_labels[valid_idx])), 4),
         eta2_rating_validation=round(eta2["gmm"], 4),
+        anova_f_validation=q_gmm_valid["anova_f"],
+        anova_p_validation=q_gmm_valid["anova_p"],
+        kruskal_h_validation=q_gmm_valid["kruskal_h"],
+        kruskal_p_validation=q_gmm_valid["kruskal_p"],
         compare_with_kmeans=(compare_df.round(4).to_dict("records") if compare_df is not None else None),
     )
     (out / "gmm_summary.json").write_text(
@@ -306,13 +339,15 @@ def run_gmm(frame, features, out, seed=42, n_bins=3, k_range=range(2, 9), covari
     print(f"GMM best: k={best_k}, cov={best_cov}, silhouette(train)={sil_train:.4f}", flush=True)
     return summary
 
-def main():
+# %%
+def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         description="Phân cụm thế cờ bằng GMM."
     )
     parser.add_argument("--data", default="lichess_db_puzzle.csv")
+    parser.add_argument("--cache", default="outputs/features_v2/sample.csv")
     parser.add_argument("--sample", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--n-bins", type=int, default=3,
@@ -320,10 +355,14 @@ def main():
     parser.add_argument("--k-min", type=int, default=2)
     parser.add_argument("--k-max", type=int, default=8)
     parser.add_argument("--output", default="outputs/clustering")
-    parser.add_argument("--kmeans-labels", default="outputs/clustering/kmeans_labels.csv")
-    args = parser.parse_args()
+    parser.add_argument("--kmeans-labels", default="outputs/clustering_v3/kmeans_labels.csv")
+    args, _ = parser.parse_known_args(argv)
 
-    frame = load_sample(args.data, args.sample, args.seed)
+    kmeans_path = Path(args.kmeans_labels)
+    if not kmeans_path.exists() and Path("outputs/clustering/kmeans_labels.csv").exists():
+        kmeans_path = Path("outputs/clustering/kmeans_labels.csv")
+
+    frame = load_frame(args.data, args.cache, args.sample, args.seed)
     summary = run_gmm(
         frame,
         make_features(frame),
@@ -331,9 +370,10 @@ def main():
         seed=args.seed,
         n_bins=args.n_bins,
         k_range=range(args.k_min, args.k_max + 1),
-        kmeans_labels_path=args.kmeans_labels,
+        kmeans_labels_path=kmeans_path,
     )
     print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return summary
 
 
 if __name__ == "__main__":
